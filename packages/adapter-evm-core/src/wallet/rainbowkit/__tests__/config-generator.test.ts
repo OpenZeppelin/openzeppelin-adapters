@@ -106,14 +106,15 @@ const LINE_BREAKS = [
   ['NUL', '\u0000'],
 ];
 
-const FORMAT_CHARACTERS = [
-  ['soft hyphen', '\u00ad'],
-  ['zero-width space', '\u200b'],
-  ['zero-width joiner', '\u200d'],
+const TEXT_DIRECTION_AND_INVISIBLE_CHARACTERS = [
+  ['Arabic letter mark', '\u061c'],
+  ['left-to-right mark', '\u200e'],
+  ['right-to-left mark', '\u200f'],
   ['left-to-right embedding', '\u202a'],
   ['right-to-left override', '\u202e'],
   ['left-to-right isolate', '\u2066'],
   ['pop directional isolate', '\u2069'],
+  ['zero-width space', '\u200b'],
   ['byte order mark', '\ufeff'],
 ];
 
@@ -164,6 +165,21 @@ describe('generateRainbowKitConfigFile', () => {
       for (const appName of ['Café ☕ dApp', 'アプリ', 'a'.repeat(128)]) {
         expect(readConfigFile(generateRainbowKitConfigFile({ appName })).wagmiAppName).toBe(
           appName
+        );
+      }
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('keeps joiner and soft-hyphen characters in the app name', () => {
+      for (const appName of [
+        // Family emoji: man, ZWJ, woman, ZWJ, girl.
+        'Family \u{1f468}\u200d\u{1f469}\u200d\u{1f467}',
+        // Persian "ketab-khaneh" (library), written with a zero-width non-joiner.
+        '\u06a9\u062a\u0627\u0628\u200c\u062e\u0627\u0646\u0647',
+        'Wallet\u00adKit',
+      ]) {
+        expect(readConfigFile(generateRainbowKitConfigFile({ appName }))).toEqual(
+          expectedValues(appName, DEFAULT_LEARN_MORE_URL)
         );
       }
       expect(warn).not.toHaveBeenCalled();
@@ -236,7 +252,7 @@ describe('generateRainbowKitConfigFile', () => {
       }
     );
 
-    it.each(FORMAT_CHARACTERS)(
+    it.each(TEXT_DIRECTION_AND_INVISIBLE_CHARACTERS)(
       'uses the default app name when it contains a %s',
       (_label, characters) => {
         const source = generateRainbowKitConfigFile({ appName: `App${characters}name` });
