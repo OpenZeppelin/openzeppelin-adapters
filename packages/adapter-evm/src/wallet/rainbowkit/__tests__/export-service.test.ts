@@ -27,7 +27,7 @@ describe('RainbowKit Export Service', () => {
       expect(generatedCode).toContain('// RainbowKit configuration for your exported application');
 
       // Check for wagmiParams content
-      expect(generatedCode).toContain("appName: 'My Test dApp'");
+      expect(generatedCode).toContain('appName: "My Test dApp"');
       // WalletConnect support was removed. RainbowKit still types projectId as
       // required, so a placeholder is emitted, and the wallet list is pinned to
       // connectors that do not use WalletConnect.
@@ -36,7 +36,7 @@ describe('RainbowKit Export Service', () => {
       expect(generatedCode).not.toContain('cloud.walletconnect.com');
 
       // Check for appInfo content
-      expect(generatedCode).toContain("learnMoreUrl: 'https://test-dapp.com'");
+      expect(generatedCode).toContain('learnMoreUrl: "https://test-dapp.com"');
     });
 
     it('should generate a valid config with default learnMoreUrl when not provided', () => {
@@ -55,10 +55,10 @@ describe('RainbowKit Export Service', () => {
 
       // Assert
       expect(result).toHaveProperty(expectedFilePath);
-      expect(generatedCode).toContain("appName: 'Minimal dApp'");
+      expect(generatedCode).toContain('appName: "Minimal dApp"');
 
       // The generator provides a default value for learnMoreUrl
-      expect(generatedCode).toContain("learnMoreUrl: 'https://openzeppelin.com'");
+      expect(generatedCode).toContain('learnMoreUrl: "https://openzeppelin.com"');
     });
 
     it('should use custom code when provided instead of generating default config', () => {

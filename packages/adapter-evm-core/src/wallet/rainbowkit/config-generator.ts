@@ -6,6 +6,15 @@
  */
 
 import type { UiKitConfiguration } from '@openzeppelin/ui-types';
+import { logger } from '@openzeppelin/ui-utils';
+
+const LOG_SYSTEM = 'RainbowKitConfigGenerator';
+const DEFAULT_LEARN_MORE_URL = 'https://openzeppelin.com';
+const MAX_TEXT_LENGTH = 128;
+const MAX_URL_LENGTH = 2048;
+const ALLOWED_URL_PROTOCOLS = ['http:', 'https:'];
+/** Control characters plus the Unicode line and paragraph separators. */
+const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]/u;
 
 export interface RainbowKitConfigOptions {
   /** Default app name if not provided in config */
@@ -19,6 +28,57 @@ const DEFAULT_OPTIONS: RainbowKitConfigOptions = {
   headerComment: `// RainbowKit configuration for your exported application
 // This file is used ONLY in the exported app, not in the builder app preview`,
 };
+
+/**
+ * Returns `appName` when it is a string of at most 128 characters with no control
+ * characters. Returns the default when it is missing, and logs a warning and returns
+ * the default when it is invalid.
+ */
+function readAppName(value: unknown, defaultAppName: string): string {
+  if (!value) {
+    return defaultAppName;
+  }
+  if (
+    typeof value === 'string' &&
+    value.length <= MAX_TEXT_LENGTH &&
+    !CONTROL_CHARACTERS.test(value)
+  ) {
+    return value;
+  }
+  logger.warn(
+    LOG_SYSTEM,
+    `kitConfig.appName must be a string of at most ${MAX_TEXT_LENGTH} characters with no control characters. Using the default app name.`
+  );
+  return defaultAppName;
+}
+
+/**
+ * Returns `learnMoreUrl`, trimmed, when it is an absolute http or https URL of at most
+ * 2048 characters with no control characters. Returns the default URL when it is
+ * missing, and logs a warning and returns the default URL when it is invalid.
+ */
+function readLearnMoreUrl(value: unknown): string {
+  if (!value) {
+    return DEFAULT_LEARN_MORE_URL;
+  }
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (url && url.length <= MAX_URL_LENGTH && !CONTROL_CHARACTERS.test(url) && isHttpUrl(url)) {
+    return url;
+  }
+  logger.warn(
+    LOG_SYSTEM,
+    'kitConfig.learnMoreUrl must be an absolute http or https URL. Using the default URL.'
+  );
+  return DEFAULT_LEARN_MORE_URL;
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    return ALLOWED_URL_PROTOCOLS.includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Generates the content for a `rainbowkit.config.ts` file for an exported project.
@@ -35,8 +95,8 @@ export function generateRainbowKitConfigFile(
 ): string {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const config = (userConfig || {}) as Record<string, unknown>;
-  const appName = (config.appName as string) || opts.defaultAppName;
-  const learnMoreUrl = (config.learnMoreUrl as string) || 'https://openzeppelin.com';
+  const appName = readAppName(config.appName, opts.defaultAppName ?? '');
+  const learnMoreUrl = readLearnMoreUrl(config.learnMoreUrl);
   // RainbowKit types `projectId` as required even though WalletConnect support was
   // removed, so a placeholder is emitted. A user-supplied projectId is deliberately
   // NOT echoed back: it is a WalletConnect credential, the runtime adapter ignores
@@ -44,9 +104,9 @@ export function generateRainbowKitConfigFile(
   const projectId = 'WALLETCONNECT_REMOVED';
 
   // Build the appInfo part conditionally
-  const appInfoLines = [`appName: '${appName}'`];
+  const appInfoLines = [`appName: ${JSON.stringify(appName)}`];
   if (learnMoreUrl) {
-    appInfoLines.push(`learnMoreUrl: '${learnMoreUrl}'`);
+    appInfoLines.push(`learnMoreUrl: ${JSON.stringify(learnMoreUrl)}`);
   }
   const appInfoContent = appInfoLines.join(',\n      ');
 
@@ -58,7 +118,7 @@ import { injectedWallet, safeWallet } from '@rainbow-me/rainbowkit/wallets';
 
 const rainbowKitAppConfig = {
   wagmiParams: {
-    appName: '${appName}',
+    appName: ${JSON.stringify(appName)},
     // RainbowKit requires this field, but WalletConnect support was removed, so it
     // is a placeholder and no WalletConnect session is ever opened.
     projectId: '${projectId}',
