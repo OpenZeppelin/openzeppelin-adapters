@@ -36,7 +36,7 @@ describe('RainbowKit Export Service', () => {
       expect(generatedCode).not.toContain('cloud.walletconnect.com');
 
       // Check for appInfo content
-      expect(generatedCode).toContain('learnMoreUrl: "https://test-dapp.com"');
+      expect(generatedCode).toContain('learnMoreUrl: "https://test-dapp.com/"');
     });
 
     it('should generate a valid config with default learnMoreUrl when not provided', () => {

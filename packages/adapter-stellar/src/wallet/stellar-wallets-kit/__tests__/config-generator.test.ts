@@ -106,9 +106,20 @@ const ESCAPED_CHARACTERS = [
 const LINE_BREAKS = [
   ['newline', '\n'],
   ['carriage return', '\r'],
-  ['line separator', ' '],
-  ['paragraph separator', ' '],
+  ['line separator', '\u2028'],
+  ['paragraph separator', '\u2029'],
   ['NUL', '\u0000'],
+];
+
+const FORMAT_CHARACTERS = [
+  ['soft hyphen', '\u00ad'],
+  ['zero-width space', '\u200b'],
+  ['zero-width joiner', '\u200d'],
+  ['left-to-right embedding', '\u202a'],
+  ['right-to-left override', '\u202e'],
+  ['left-to-right isolate', '\u2066'],
+  ['pop directional isolate', '\u2069'],
+  ['byte order mark', '\ufeff'],
 ];
 
 describe('generateStellarWalletsKitConfigFile', () => {
@@ -187,7 +198,7 @@ describe('generateStellarWalletsKitConfigFile', () => {
         }
       );
 
-      it.each(LINE_BREAKS)(
+      it.each([...LINE_BREAKS, ...FORMAT_CHARACTERS])(
         `uses the default ${field} when it contains a %s`,
         (_label, characters) => {
           const source = generateStellarWalletsKitConfigFile({ [field]: `Text${characters}here` });

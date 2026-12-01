@@ -3,12 +3,15 @@ import { logger } from '@openzeppelin/ui-utils';
 
 const LOG_SYSTEM = 'StellarWalletsKitConfigGenerator';
 const MAX_TEXT_LENGTH = 128;
-/** Control characters plus the Unicode line and paragraph separators. */
-const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]/u;
+/**
+ * Characters not accepted in text values: control characters, Unicode format characters
+ * (bidirectional controls, zero-width characters, ...) and the line and paragraph separators.
+ */
+const DISALLOWED_TEXT_CHARACTERS = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /**
  * Returns `kitConfig[key]` when it is a string of at most 128 characters with no
- * control characters. Returns the default when it is missing, and logs a warning and
+ * control or format characters. Returns the default when it is missing, and logs a warning and
  * returns the default when it is invalid.
  */
 function readTextValue(
@@ -23,13 +26,13 @@ function readTextValue(
   if (
     typeof value === 'string' &&
     value.length <= MAX_TEXT_LENGTH &&
-    !CONTROL_CHARACTERS.test(value)
+    !DISALLOWED_TEXT_CHARACTERS.test(value)
   ) {
     return value;
   }
   logger.warn(
     LOG_SYSTEM,
-    `kitConfig.${key} must be a string of at most ${MAX_TEXT_LENGTH} characters with no control characters. Using the default value.`
+    `kitConfig.${key} must be a string of at most ${MAX_TEXT_LENGTH} characters with no control or format characters. Using the default value.`
   );
   return defaultValue;
 }

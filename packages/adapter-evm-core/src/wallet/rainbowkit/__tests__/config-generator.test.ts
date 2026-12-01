@@ -101,9 +101,20 @@ const ESCAPED_CHARACTERS = [
 const LINE_BREAKS = [
   ['newline', '\n'],
   ['carriage return', '\r'],
-  ['line separator', ' '],
-  ['paragraph separator', ' '],
+  ['line separator', '\u2028'],
+  ['paragraph separator', '\u2029'],
   ['NUL', '\u0000'],
+];
+
+const FORMAT_CHARACTERS = [
+  ['soft hyphen', '\u00ad'],
+  ['zero-width space', '\u200b'],
+  ['zero-width joiner', '\u200d'],
+  ['left-to-right embedding', '\u202a'],
+  ['right-to-left override', '\u202e'],
+  ['left-to-right isolate', '\u2066'],
+  ['pop directional isolate', '\u2069'],
+  ['byte order mark', '\ufeff'],
 ];
 
 describe('generateRainbowKitConfigFile', () => {
@@ -158,6 +169,27 @@ describe('generateRainbowKitConfigFile', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['adds the root path', 'https://test-dapp.com', 'https://test-dapp.com/'],
+      [
+        'lower-cases the scheme and host',
+        'HTTPS://Test-Dapp.COM/Docs',
+        'https://test-dapp.com/Docs',
+      ],
+      ['drops the default port', 'https://test-dapp.com:443/docs', 'https://test-dapp.com/docs'],
+      ['encodes spaces', 'https://test-dapp.com/my docs', 'https://test-dapp.com/my%20docs'],
+      [
+        'encodes format characters',
+        'https://test-dapp.com/a\u202eb',
+        'https://test-dapp.com/a%E2%80%AEb',
+      ],
+    ])('writes the normalized learn-more URL: %s', (_label, learnMoreUrl, href) => {
+      expect(readConfigFile(generateRainbowKitConfigFile({ learnMoreUrl }))).toEqual(
+        expectedValues(DEFAULT_APP_NAME, href)
+      );
+      expect(warn).not.toHaveBeenCalled();
+    });
+
     it('accepts an http URL and trims surrounding whitespace', () => {
       expect(
         readConfigFile(generateRainbowKitConfigFile({ learnMoreUrl: ' http://localhost:3000/ ' }))
@@ -180,17 +212,31 @@ describe('generateRainbowKitConfigFile', () => {
     );
 
     it.each(ESCAPED_CHARACTERS)(
-      'keeps a learn-more URL with a %s as a single string literal',
+      'writes a learn-more URL with a %s as a single string literal of its normalized form',
       (_label, characters) => {
         const learnMoreUrl = `https://example.com/?q=${characters}`;
         const source = generateRainbowKitConfigFile({ learnMoreUrl });
 
-        expect(readConfigFile(source)).toEqual(expectedValues(DEFAULT_APP_NAME, learnMoreUrl));
+        expect(readConfigFile(source)).toEqual(
+          expectedValues(DEFAULT_APP_NAME, new URL(learnMoreUrl).href)
+        );
         expect(warn).not.toHaveBeenCalled();
       }
     );
 
     it.each(LINE_BREAKS)(
+      'uses the default app name when it contains a %s',
+      (_label, characters) => {
+        const source = generateRainbowKitConfigFile({ appName: `App${characters}name` });
+
+        expect(readConfigFile(source)).toEqual(
+          expectedValues(DEFAULT_APP_NAME, DEFAULT_LEARN_MORE_URL)
+        );
+        expect(warn).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each(FORMAT_CHARACTERS)(
       'uses the default app name when it contains a %s',
       (_label, characters) => {
         const source = generateRainbowKitConfigFile({ appName: `App${characters}name` });

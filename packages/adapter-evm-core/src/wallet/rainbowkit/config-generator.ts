@@ -15,6 +15,11 @@ const MAX_URL_LENGTH = 2048;
 const ALLOWED_URL_PROTOCOLS = ['http:', 'https:'];
 /** Control characters plus the Unicode line and paragraph separators. */
 const CONTROL_CHARACTERS = /[\p{Cc}\u2028\u2029]/u;
+/**
+ * Characters not accepted in text values: control characters, Unicode format characters
+ * (bidirectional controls, zero-width characters, ...) and the line and paragraph separators.
+ */
+const DISALLOWED_TEXT_CHARACTERS = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 export interface RainbowKitConfigOptions {
   /** Default app name if not provided in config */
@@ -30,8 +35,8 @@ const DEFAULT_OPTIONS: RainbowKitConfigOptions = {
 };
 
 /**
- * Returns `appName` when it is a string of at most 128 characters with no control
- * characters. Returns the default when it is missing, and logs a warning and returns
+ * Returns `appName` when it is a string of at most 128 characters with no control or
+ * format characters. Returns the default when it is missing, and logs a warning and returns
  * the default when it is invalid.
  */
 function readAppName(value: unknown, defaultAppName: string): string {
@@ -41,29 +46,32 @@ function readAppName(value: unknown, defaultAppName: string): string {
   if (
     typeof value === 'string' &&
     value.length <= MAX_TEXT_LENGTH &&
-    !CONTROL_CHARACTERS.test(value)
+    !DISALLOWED_TEXT_CHARACTERS.test(value)
   ) {
     return value;
   }
   logger.warn(
     LOG_SYSTEM,
-    `kitConfig.appName must be a string of at most ${MAX_TEXT_LENGTH} characters with no control characters. Using the default app name.`
+    `kitConfig.appName must be a string of at most ${MAX_TEXT_LENGTH} characters with no control or format characters. Using the default app name.`
   );
   return defaultAppName;
 }
 
 /**
- * Returns `learnMoreUrl`, trimmed, when it is an absolute http or https URL of at most
- * 2048 characters with no control characters. Returns the default URL when it is
- * missing, and logs a warning and returns the default URL when it is invalid.
+ * Returns `learnMoreUrl` in its normalized form (`URL.href`) when, after trimming, it is an
+ * absolute http or https URL of at most 2048 characters with no control characters.
+ * Returns the default URL when it is missing, and logs a warning and returns the default
+ * URL when it is invalid.
  */
 function readLearnMoreUrl(value: unknown): string {
   if (!value) {
     return DEFAULT_LEARN_MORE_URL;
   }
   const url = typeof value === 'string' ? value.trim() : '';
-  if (url && url.length <= MAX_URL_LENGTH && !CONTROL_CHARACTERS.test(url) && isHttpUrl(url)) {
-    return url;
+  const href =
+    url && url.length <= MAX_URL_LENGTH && !CONTROL_CHARACTERS.test(url) ? toHttpHref(url) : null;
+  if (href && href.length <= MAX_URL_LENGTH) {
+    return href;
   }
   logger.warn(
     LOG_SYSTEM,
@@ -72,11 +80,13 @@ function readLearnMoreUrl(value: unknown): string {
   return DEFAULT_LEARN_MORE_URL;
 }
 
-function isHttpUrl(value: string): boolean {
+/** Returns the normalized URL when `value` parses as an http or https URL, otherwise null. */
+function toHttpHref(value: string): string | null {
   try {
-    return ALLOWED_URL_PROTOCOLS.includes(new URL(value).protocol);
+    const url = new URL(value);
+    return ALLOWED_URL_PROTOCOLS.includes(url.protocol) ? url.href : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -103,12 +113,10 @@ export function generateRainbowKitConfigFile(
   // it, and writing it into an exported app would imply it still does something.
   const projectId = 'WALLETCONNECT_REMOVED';
 
-  // Build the appInfo part conditionally
-  const appInfoLines = [`appName: ${JSON.stringify(appName)}`];
-  if (learnMoreUrl) {
-    appInfoLines.push(`learnMoreUrl: ${JSON.stringify(learnMoreUrl)}`);
-  }
-  const appInfoContent = appInfoLines.join(',\n      ');
+  const appInfoContent = [
+    `appName: ${JSON.stringify(appName)}`,
+    `learnMoreUrl: ${JSON.stringify(learnMoreUrl)}`,
+  ].join(',\n      ');
 
   const fileContent = `${opts.headerComment}
 
