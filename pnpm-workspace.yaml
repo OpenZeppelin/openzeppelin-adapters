@@ -75,6 +75,7 @@ overrides:
   '@humanfs/node@<0.16.8': ^0.16.8
   'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0
   'yaml@>=2.0.0 <2.8.3': ^2.8.3
+  'terser@>=5.0.0 <5.51.3': ^5.51.3
 # pnpm 11+ — allow dependency install/build scripts (see ui-builder pnpm-workspace.yaml)
 allowBuilds:
   '@openzeppelin/adapter-stellar': true
