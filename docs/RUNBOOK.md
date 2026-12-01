@@ -33,7 +33,7 @@ npm view @openzeppelin/adapter-evm dist-tags.rc
 
 1. Release PR is merged
 2. Stable publish workflow runs
-3. Linked adapter packages published with provenance
+3. Bumped adapter packages published with provenance
 4. Consumers resolve stable versions from default npm tag
 
 **Verification**:
@@ -100,7 +100,7 @@ npm deprecate @openzeppelin/adapter-evm@1.2.3 "Defective release; use 1.2.4"
 
 Consumer repositories (ui-builder, openzeppelin-ui, role-manager, rwa-wizard) MUST NOT merge their cutover PRs until:
 
-1. The initial `@openzeppelin/adapter-*` set has been published from this repo (baseline `1.0.0` or the current linked set on `main`).
+1. The initial `@openzeppelin/adapter-*` set has been published from this repo (baseline `1.0.0` or the current versions on `main`).
 2. At least one consumer has validated installability from published npm (`pnpm install` / CI using registry versions, not workspace-only paths).
 3. The rollout gate is explicitly satisfied per migration documentation and the **Release** workflow notice in `publish.yml` has been acknowledged for the train in question.
 

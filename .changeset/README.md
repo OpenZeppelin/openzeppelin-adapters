@@ -1,6 +1,6 @@
 # Changesets
 
-This repository uses [Changesets](https://github.com/changesets/changesets) to version and publish the `@openzeppelin/adapter-*` packages. `adapter-midnight`, `adapter-polkadot`, `adapter-solana` and `adapter-stellar` are a linked group (see `.changeset/config.json`) and share a version line. `adapter-evm` is versioned on its own.
+This repository uses [Changesets](https://github.com/changesets/changesets) to version and publish the `@openzeppelin/adapter-*` packages. Each package is versioned on its own (no linked or fixed groups; see `.changeset/config.json`).
 
 ## Day-to-day
 

@@ -2,8 +2,15 @@ import type { AdapterExportBootstrap, AdapterExportContext } from '@openzeppelin
 import { base64ToBytes, logger } from '@openzeppelin/ui-utils';
 
 import { stripZipForFunction } from '../utils/zip-slimmer';
+import { isValidContractAddressFormat } from '../validation/address';
 
 const SYSTEM_LOG_TAG = 'MidnightAdapter:ExportBootstrap';
+
+/**
+ * Private state IDs written to the exported app: letters, digits, spaces, `_`, `.`, `:` and `-`.
+ * The value is trimmed first, so spaces can only appear inside the ID.
+ */
+const PRIVATE_STATE_ID_PATTERN = /^[A-Za-z0-9 _.:-]{1,128}$/;
 
 /**
  * Generates bootstrap files for Midnight contract artifacts in exported applications.
@@ -22,12 +29,27 @@ export async function getMidnightExportBootstrapFiles(
   const artifacts = context.artifacts || {};
   const functionId = context.formConfig.functionId;
 
-  const contractAddress =
-    context.formConfig.contractAddress || context.contractSchema.address || '';
-  const privateStateId = (artifacts['privateStateId'] as string) || '';
+  const contractAddress = String(
+    context.formConfig.contractAddress || context.contractSchema.address || ''
+  ).trim();
+  const rawPrivateStateId = artifacts['privateStateId'];
+  const privateStateId = typeof rawPrivateStateId === 'string' ? rawPrivateStateId.trim() : '';
 
   if (!contractAddress || !privateStateId) {
     logger.error(SYSTEM_LOG_TAG, 'Missing contract address or private state ID.');
+    return null;
+  }
+
+  if (!isValidContractAddressFormat(contractAddress)) {
+    logger.error(SYSTEM_LOG_TAG, 'Contract address is not a valid Midnight contract address.');
+    return null;
+  }
+
+  if (!PRIVATE_STATE_ID_PATTERN.test(privateStateId)) {
+    logger.error(
+      SYSTEM_LOG_TAG,
+      'Private state ID must be 1-128 characters of letters, digits, spaces, "_", ".", ":" or "-".'
+    );
     return null;
   }
 
@@ -47,8 +69,8 @@ export async function getMidnightExportBootstrapFiles(
 
   const artifactsFileContent = `
 export const midnightArtifactsSource = {
-  contractAddress: '${contractAddress}',
-  privateStateId: '${privateStateId}',
+  contractAddress: ${JSON.stringify(contractAddress)},
+  privateStateId: ${JSON.stringify(privateStateId)},
   contractArtifactsUrl: '/midnight/contract.zip',
 };
 `;

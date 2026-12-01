@@ -54,7 +54,7 @@ RC publishes use the same provenance flag where the registry accepts it; treat R
 ### Release PR (Changesets)
 
 - Merges to `main` that include new changeset files do **not** immediately bump `package.json` in that same merge unless you run the version flow locally; typically **changesets/action** opens or updates a **Version packages** PR.
-- A maintainer reviews that PR; merging it applies the version bumps Changesets computes for each package (the midnight, polkadot, solana and stellar adapters are a linked group; `adapter-evm` is versioned on its own; see `.changeset/config.json`).
+- A maintainer reviews that PR; merging it applies the version bumps Changesets computes for each package (each adapter is versioned on its own; see `.changeset/config.json`).
 - The **Release** workflow then publishes **stable** packages to the default npm dist-tag when the merge commit is processed.
 
 ### RC Publication
