@@ -1,5 +1,11 @@
 # Midnight Adapter Changelog
 
+## 6.0.1
+
+### Patch Changes
+
+- [#96](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/96) [`b995131`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/b995131d97aaff371a3af1a234a597f46f0ef9ce) Thanks [@pasevin](https://github.com/pasevin)! - Escape and validate the values written to the export bootstrap files. The contract address and private state ID in the exported app's `src/midnight/artifacts.ts` are now written as escaped string literals, after surrounding whitespace is trimmed. The contract address must be a Midnight contract address (68 hex characters starting with `0200`). The private state ID must be 1-128 letters, digits, spaces, `_`, `.`, `:` or `-`. If either value is invalid, `getExportBootstrapFiles` logs an error and returns `null`, as it already does when a value is missing.
+
 ## 6.0.0
 
 ### Major Changes
