@@ -111,14 +111,15 @@ const LINE_BREAKS = [
   ['NUL', '\u0000'],
 ];
 
-const FORMAT_CHARACTERS = [
-  ['soft hyphen', '\u00ad'],
-  ['zero-width space', '\u200b'],
-  ['zero-width joiner', '\u200d'],
+const TEXT_DIRECTION_AND_INVISIBLE_CHARACTERS = [
+  ['Arabic letter mark', '\u061c'],
+  ['left-to-right mark', '\u200e'],
+  ['right-to-left mark', '\u200f'],
   ['left-to-right embedding', '\u202a'],
   ['right-to-left override', '\u202e'],
   ['left-to-right isolate', '\u2066'],
   ['pop directional isolate', '\u2069'],
+  ['zero-width space', '\u200b'],
   ['byte order mark', '\ufeff'],
 ];
 
@@ -174,6 +175,21 @@ describe('generateStellarWalletsKitConfigFile', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it.each(TEXT_FIELDS)('keeps joiner and soft-hyphen characters in %s', (field) => {
+      for (const value of [
+        // Family emoji: man, ZWJ, woman, ZWJ, girl.
+        'Family \u{1f468}\u200d\u{1f469}\u200d\u{1f467}',
+        // Persian "ketab-khaneh" (library), written with a zero-width non-joiner.
+        '\u06a9\u062a\u0627\u0628\u200c\u062e\u0627\u0646\u0647',
+        'Wallet\u00adKit',
+      ]) {
+        expect(readConfigFile(generateStellarWalletsKitConfigFile({ [field]: value }))[field]).toBe(
+          value
+        );
+      }
+      expect(warn).not.toHaveBeenCalled();
+    });
+
     it('writes only a known network identifier', () => {
       expect(
         readConfigFile(generateStellarWalletsKitConfigFile({ network: "PUBLIC'; x" })).network
@@ -198,7 +214,7 @@ describe('generateStellarWalletsKitConfigFile', () => {
         }
       );
 
-      it.each([...LINE_BREAKS, ...FORMAT_CHARACTERS])(
+      it.each([...LINE_BREAKS, ...TEXT_DIRECTION_AND_INVISIBLE_CHARACTERS])(
         `uses the default ${field} when it contains a %s`,
         (_label, characters) => {
           const source = generateStellarWalletsKitConfigFile({ [field]: `Text${characters}here` });
