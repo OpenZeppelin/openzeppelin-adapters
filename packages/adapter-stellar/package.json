@@ -39,7 +39,7 @@
     "lint:fix": "eslint . --fix",
     "lint:adapters": "node ../../lint-adapters.cjs",
     "prepublishOnly": "[ \"$SKIP_PUBLISH_BUILD\" = \"true\" ] || pnpm build",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests --exclude '**/indexer-integration.test.ts'",
     "test:unit": "vitest run --passWithNoTests --exclude '**/indexer-integration.test.ts'",
     "test:integration": "vitest run --passWithNoTests test/access-control/indexer-integration.test.ts",
     "test:types": "vitest run src/contract/__tests__/complete-type-coverage.test.ts",
