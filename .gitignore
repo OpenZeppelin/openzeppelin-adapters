@@ -68,3 +68,6 @@ Thumbs.db
 
 # Maestri agent workspace (role terminals, per-checkout and machine-local)
 .maestri/
+
+# Verification skill scratch (consumer clone, run state, evidence)
+/.verify-work/
