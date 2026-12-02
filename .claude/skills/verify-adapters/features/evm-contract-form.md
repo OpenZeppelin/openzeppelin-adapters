@@ -35,7 +35,7 @@ Preconditions:
 - **Pick function.** Filter by the first listed writable function, choose its row. Step `select-function`. Customize opens with tabs `General`, `Fields`, `Execution Method`, `UI Kit`.
 - **Preview form.** Choose `Preview Form`. Step `preview-form`. The preview shows the function's inputs; labels saved as `facts.previewFieldLabels` (non-empty required).
 - **Proof.** `.verify-work/evidence/<run-id>/evm-contract-form/` with `03-load-contract.png`, `05-select-function.png`, `06-preview-form.png`, and `result.json`. `status: pass` with `facts.loadPath: address` proves all four sub-features except `evm-load-abi` (skipped). `status: partial` with `pasted-abi-fallback` proves `evm-load-abi`, `evm-functions` and `evm-form-preview` only. This journey uses the builder's default (custom) wallet UI and never selects RainbowKit.
-- **Proven so far.** Run `20261202-050803` took the pasted-ABI path (before the journey recorded `loadPath`): `evm-load-abi`, `evm-functions` and `evm-form-preview` passed; `evm-load-address` was not shown.
+- **Proven so far.** Run `20261202-065333`, `status: pass`, `loadPath: address`: `evm-load-address` (`Contract_0X753E loaded successfully with 16 functions`), `evm-functions`, and `evm-form-preview` (`Get Mapping Value`, field `Key *`). Run `20261202-050803` took the pasted-ABI path (before the journey recorded `loadPath`) and proved `evm-load-abi`.
 - **Pasted ABI (offline).** Type the address and let that load settle (loaded or `Contract Loading Error`), then paste ABI JSON into the textbox `Contract ABI (Optional)`; the adapter parses it without network access and the alert reads `processed successfully with <N> functions`. This is the fallback path of `load-contract` above.
 
 ## Gotchas

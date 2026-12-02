@@ -57,12 +57,12 @@ Status words:
 Update a status whenever a run changes it.
 
 - [Network selection](./network-selection.md): ecosystems and networks the adapters
-  register, shown in step 1. **proven (20261202-050803)** for EVM `Sepolia` (`smoke`,
+  register, shown in step 1. **proven (20261202-065333)** for EVM `Sepolia` (`smoke`,
   `evm-contract-form` step `select-sepolia`). Stellar network pick: **UNPROVEN**.
 - [EVM contract form](./evm-contract-form.md): load a Sepolia contract, pick a function,
-  preview its form. **proven (20261202-050803) on the pasted-ABI path**: `evm-load-abi`,
-  `evm-functions`, `evm-form-preview`. `evm-load-address`: **UNPROVEN** (that run's
-  address load failed and the journey fell back to the pasted ABI).
+  preview its form. **proven (20261202-065333)** on the address path: `evm-load-address`
+  (Sourcify fetch, 16 functions), `evm-functions`, `evm-form-preview`. `evm-load-abi`:
+  **proven (20261202-050803)**, on the pasted-ABI fallback path.
 - [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by
   id, pick a function, preview its form. **UNPROVEN**.
 - [Export app](./export-app.md): export a zip whose wallet config file the adapter
