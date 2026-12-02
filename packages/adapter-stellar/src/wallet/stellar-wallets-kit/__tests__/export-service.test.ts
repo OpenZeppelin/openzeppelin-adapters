@@ -20,7 +20,7 @@ describe('generateStellarWalletsKitExportables', () => {
 
     const content = result['src/config/wallet/stellar-wallets-kit.config.ts'];
     expect(content).toContain('// Stellar Wallets Kit configuration for your exported application');
-    expect(content).toContain("appName: 'My Stellar DApp'");
+    expect(content).toContain('appName: "My Stellar DApp"');
     expect(content).toContain('network: WalletNetwork.TESTNET');
   });
 
@@ -58,7 +58,7 @@ export default config;`;
     const result = generateStellarWalletsKitExportables(uiKitConfig);
 
     const content = result['src/config/wallet/stellar-wallets-kit.config.ts'];
-    expect(content).toContain("appName: 'My Stellar App'"); // default value
+    expect(content).toContain('appName: "My Stellar App"'); // default value
     expect(content).toContain('network: WalletNetwork.TESTNET'); // default value
   });
 
