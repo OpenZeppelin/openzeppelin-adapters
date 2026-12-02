@@ -262,6 +262,7 @@ Notes:
 
 - `pnpm build` - Build all adapter packages
 - `pnpm test` - Run tests
+- `pnpm --filter @openzeppelin/adapter-stellar test:integration` - Run the live Stellar testnet indexer test (excluded from `pnpm test`)
 - `pnpm lint` - Run ESLint
 - `pnpm lint:adapters` - Validate adapter capability conformance (tier isolation + export structure)
 - `pnpm lint:fix` - Fix ESLint issues
