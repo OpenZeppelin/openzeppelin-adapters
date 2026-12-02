@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-import { NAVIGATION_TIMEOUT_MS, waitForBuilderReady } from '../drive.mjs';
+import { NAVIGATION_TIMEOUT_MS, waitForBuilderReady, waitForNetworkList } from '../drive.mjs';
 
 /** Minimal ERC-20 style ABI: lets EVM journeys load a contract with no network access. */
 const TRANSFER_ABI = JSON.stringify([
@@ -65,9 +65,14 @@ export async function openBuilder(page, appUrl) {
 /** Picks an ecosystem tile and a network card; the wizard moves to Load Contract. */
 export async function selectNetwork(page, expect, fixture) {
   await page.getByRole('button', { name: fixture.ecosystem }).first().click();
+  // The tile click reloads the list, even for the preselected ecosystem.
+  await waitForNetworkList(page);
   await page.getByPlaceholder('Search networks...').fill(fixture.network);
   await page.getByText(fixture.network, { exact: true }).first().click();
-  await expect(page.getByLabel(fixture.addressLabel)).toBeVisible({ timeout: 60_000 });
+  // Runtime creation also loads the adapter's chunks; slow on a busy machine.
+  await expect(page.getByLabel(fixture.addressLabel)).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
 }
 
 const LOADED = /(loaded|processed) successfully with \d+ functions/;

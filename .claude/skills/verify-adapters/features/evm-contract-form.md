@@ -25,15 +25,15 @@ then Sourcify), address validation, schema/type mapping and the form field gener
 Preconditions:
 
 - Baseline preconditions from the README hold.
-- Contract `0x753E2CFc06cF3bD485B846238828a9DA543BFF41` is verified on Sepolia (UI Builder's documented example).
+- Contract `0x753E2CFc06cF3bD485B846238828a9DA543BFF41` is verified on Sepolia (UI Builder's documented example). If the browser cannot reach Sourcify, the journey pastes the fallback ABI (`FIXTURES.evmPastedAbi`), so it also runs offline.
 
 - **Pick network.** Choose `Ethereum (EVM)` then `Sepolia`. Run `bash scripts/drive.sh evm-contract-form` (step `select-sepolia`). The `Contract Address` field appears.
-- **Load by address.** Fill `Contract Address`. Step `load-contract`. Alert `Contract loaded` with `Contract <name> loaded successfully with <N> functions`; the sentence is saved as `facts.loadSummary`.
+- **Load by address.** Fill `Contract Address`. Step `load-contract`. Online: alert `Contract loaded` with `Contract <name> loaded successfully with <N> functions`. Offline: after `Contract Loading Error` the fallback ABI is pasted and the alert reads `processed successfully with 2 functions`. The sentence is saved as `facts.loadSummary` and tells which path ran.
 - **List functions.** Choose `Next`. Step `list-functions`. `Select Contract Function` with `Writable Functions`; names saved as `facts.writableFunctions`.
 - **Pick function.** Filter by the first listed writable function, choose its row. Step `select-function`. Customize opens with tabs `General`, `Fields`, `Execution Method`, `UI Kit`.
 - **Preview form.** Choose `Preview Form`. Step `preview-form`. The preview shows the function's inputs; labels saved as `facts.previewFieldLabels` (non-empty required).
-- **Proof.** `.verify-work/evidence/<run-id>/evm-contract-form/` with `03-load-contract.png`, `05-select-function.png`, `06-preview-form.png`, and `result.json` `status: pass`.
-- **Pasted ABI (offline).** Type the address and let that load settle (loaded or `Contract Loading Error`), then paste ABI JSON into the textbox `Contract ABI (Optional)`; the adapter parses it without network access and the alert reads `processed successfully with <N> functions`. Driven as the first steps of `bash scripts/drive.sh export-evm-rainbowkit` (fixture `FIXTURES.evmPastedAbi` in `scripts/journeys/_builder.mjs`).
+- **Proof.** `.verify-work/evidence/<run-id>/evm-contract-form/` with `03-load-contract.png`, `05-select-function.png`, `06-preview-form.png`, and `result.json` `status: pass`. This journey uses the builder's default (custom) wallet UI and never selects RainbowKit.
+- **Pasted ABI (offline).** Type the address and let that load settle (loaded or `Contract Loading Error`), then paste ABI JSON into the textbox `Contract ABI (Optional)`; the adapter parses it without network access and the alert reads `processed successfully with <N> functions`. This is the fallback path of `load-contract` above.
 
 ## Gotchas
 

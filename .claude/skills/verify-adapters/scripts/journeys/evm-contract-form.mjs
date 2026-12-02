@@ -1,7 +1,8 @@
 /**
  * Feature: evm-contract-form (features/evm-contract-form.md).
- * EVM on Sepolia: pick the network, load a verified contract by address (adapter-evm
- * fetches the ABI), pick the first writable function, and render its form preview.
+ * EVM on Sepolia: pick the network, load a contract by address (adapter-evm fetches the
+ * ABI; if that fails offline, the fallback ABI is pasted), pick the first writable
+ * function, and render its form preview. Avoids the RainbowKit kit (see export-app.md).
  */
 import {
   continueToFunctions,
@@ -15,7 +16,7 @@ import {
 } from './_builder.mjs';
 
 export default async function evmContractForm({ page, appUrl, step, fact, expect }) {
-  const fixture = FIXTURES.evm;
+  const fixture = FIXTURES.evmPastedAbi;
   await step('open-builder', () => openBuilder(page, appUrl));
   await step('select-sepolia', () => selectNetwork(page, expect, fixture));
   await step('load-contract', async () =>

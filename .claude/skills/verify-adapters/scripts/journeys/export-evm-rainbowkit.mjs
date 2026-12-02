@@ -3,6 +3,9 @@
  * Builds an EVM form (fetched ABI online, pasted fallback ABI offline), picks the
  * RainbowKit UI kit, exports the app, and checks the adapter-generated wallet config
  * file inside the downloaded zip.
+ *
+ * Known failure (pre-existing, UI Builder side): step `select-rainbowkit` blanks the app
+ * with wagmi's missing `porto` export. See the RainbowKit gotcha in features/export-app.md.
  */
 import {
   continueToFunctions,

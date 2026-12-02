@@ -14,12 +14,12 @@ save screenshots, ARIA snapshots and downloaded files as evidence.
 All paths below are relative to the adapters checkout root. Everything a run creates
 lives in the gitignored `.verify-work/`:
 
-| Path | What |
-| --- | --- |
-| `.verify-work/ui-builder/` | disposable UI Builder clone (never a developer's checkout) |
-| `.verify-work/driver/`, `.verify-work/browsers/` | Playwright + Chromium |
-| `.verify-work/run/` | live run state: `run-id`, `app.pgid`, `app.log` |
-| `.verify-work/evidence/<run-id>/` | proof; survives cleanup |
+| Path                                             | What                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------- |
+| `.verify-work/ui-builder/`                       | disposable UI Builder clone (never a developer's checkout) |
+| `.verify-work/driver/`, `.verify-work/browsers/` | Playwright + Chromium                                      |
+| `.verify-work/run/`                              | live run state: `run-id`, `app.pgid`, `app.log`            |
+| `.verify-work/evidence/<run-id>/`                | proof; survives cleanup                                    |
 
 Scripts are in `.claude/skills/verify-adapters/scripts/` (`$S` below):
 
@@ -126,7 +126,7 @@ in the feature file, rather than poking the app by hand.
   (Sourcify, Sepolia RPC, Stellar Soroban RPC); nothing is mocked. A failure caused by an
   external service is reported as such. Headless Chromium's outbound connections can hang
   on some machines even when curl works (see "Gotchas" in features/README.md); prefer
-  the offline journeys (`export-evm-rainbowkit`, pasted ABI) for a first proof.
+  `evm-contract-form` (falls back to a pasted ABI offline) for a first proof.
 - When reporting, give the run id, journey, `result.json` status, and the key screenshots.
 
 ## Cleanup
@@ -146,16 +146,16 @@ The scripts are plain (non-executable) files because the repo forbids tracked
 executables outside `.husky/` (`scripts/check-file-modes.cjs`); run them with `bash` or
 `node` as shown.
 
-| Script | Purpose |
-| --- | --- |
-| `setup.sh [--refresh-consumer]` | clone consumer, install driver (idempotent) |
-| `launch.sh [--reuse-install]` | build/install local adapters, start app, wait, doctor |
-| `doctor.sh` | read-only health check |
-| `drive.sh <journey> [--out d] [--headed]` | queued, time-limited browser journey with evidence |
-| `run-with-timeout.sh <seconds> <cmd...>` | hard time limit for any command (diagnostics) |
-| `cleanup.sh [--purge]` | stop what launch started; evidence stays |
+| Script                                       | Purpose                                                |
+| -------------------------------------------- | ------------------------------------------------------ |
+| `setup.sh [--refresh-consumer]`              | clone consumer, install driver (idempotent)            |
+| `launch.sh [--reuse-install]`                | build/install local adapters, start app, wait, doctor  |
+| `doctor.sh`                                  | read-only health check                                 |
+| `drive.sh <journey> [--out d] [--headed]`    | queued, time-limited browser journey with evidence     |
+| `run-with-timeout.sh <seconds> <cmd...>`     | hard time limit for any command (diagnostics)          |
+| `cleanup.sh [--purge]`                       | stop what launch started; evidence stays               |
 | `prepare-consumer.mjs <adapters> <consumer>` | used by launch; clone-only peer pins + build approvals |
-| `lib.sh` | shared paths, queue wrapper (sourced) |
+| `lib.sh`                                     | shared paths, queue wrapper (sourced)                  |
 
 Settings (env): `VERIFY_PORT` (5179), `VERIFY_WORK_DIR` (`.verify-work`),
 `UI_BUILDER_SOURCE`, `UI_BUILDER_REF`, `VERIFY_HEAVY_RUN`, `VERIFY_DRIVE_TIMEOUT` (900),

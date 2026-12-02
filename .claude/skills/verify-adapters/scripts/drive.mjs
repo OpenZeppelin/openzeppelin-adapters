@@ -60,14 +60,11 @@ function readRunId() {
 export const NAVIGATION_TIMEOUT_MS = 300_000;
 
 /**
- * Waits until the builder is usable: the first wizard step is shown and the adapter has
- * produced its network list. The hero text and the search box render while the list
- * still says "Loading available networks...", so wait for that to go away.
+ * Waits until the adapter has produced its network list. The search box renders while
+ * the list still says "Loading available networks...", and picking an ecosystem tile
+ * reloads the list, so wait for that text to go away and a group heading to appear.
  */
-export async function waitForBuilderReady(page) {
-  await expect(page.getByLabel('Step 1: Select Blockchain')).toBeVisible({
-    timeout: NAVIGATION_TIMEOUT_MS,
-  });
+export async function waitForNetworkList(page) {
   await expect(page.getByPlaceholder('Search networks...')).toBeVisible({
     timeout: NAVIGATION_TIMEOUT_MS,
   });
@@ -77,6 +74,14 @@ export async function waitForBuilderReady(page) {
   await expect(page.getByRole('heading', { name: 'Testnet' }).first()).toBeVisible({
     timeout: NAVIGATION_TIMEOUT_MS,
   });
+}
+
+/** Waits until the builder is usable: the first wizard step with its network list. */
+export async function waitForBuilderReady(page) {
+  await expect(page.getByLabel('Step 1: Select Blockchain')).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await waitForNetworkList(page);
 }
 
 const builtinJourneys = {

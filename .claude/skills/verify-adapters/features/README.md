@@ -8,8 +8,8 @@ Each feature names the adapter code it exercises so a change can be mapped to a 
 
 - `bash scripts/launch.sh` finished with `ready: http://127.0.0.1:5179` and `bash scripts/doctor.sh`
   reports `doctor: healthy` (adapters packed from this checkout, versions match, not stale).
-- Offline journeys (`export-evm-rainbowkit`) need no external host. The others need the
-  browser to reach public testnet services: Sourcify (+ Sepolia RPC) for EVM, Stellar
+- `evm-contract-form` and `export-evm-rainbowkit` fall back to a pasted ABI and need no
+  external host. The others need the browser to reach public testnet services: Sourcify (+ Sepolia RPC) for EVM, Stellar
   Testnet Soroban RPC for Stellar. UI Builder's default endpoints, no API keys.
 - Never drive an instance this run did not launch.
 
@@ -46,7 +46,7 @@ Each feature file starts with an H1 and one paragraph, then exactly four H2s in 
 - [Network selection](./network-selection.md): ecosystems and networks the adapters register, shown in step 1.
 - [EVM contract form](./evm-contract-form.md): load a Sepolia contract by address, pick a function, preview its form.
 - [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by id, pick a function, preview its form.
-- [Export app](./export-app.md): export a zip whose wallet config file the adapter generates (RainbowKit offline via pasted ABI, Stellar Wallets Kit online).
+- [Export app](./export-app.md): export a zip whose wallet config file the adapter generates (RainbowKit currently blocked by a pre-existing UI Builder crash, Stellar Wallets Kit online).
 - [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and Stellar.
 
 ## Gotchas
@@ -59,11 +59,11 @@ Each feature file starts with an H1 and one paragraph, then exactly four H2s in 
   `channel: 'chromium'`, and a repeat with the headless shell gave Sourcify timeout,
   Soroban 405 after 10 s, Etherscan 200 after 0.5 s. `--headless=new` once answered
   after 14.6 s, then fast. In the app this shows as `RPC Provider Unavailable /
-  Connection timeout after 5000ms`, a 56 s wait for the network list, and
+Connection timeout after 5000ms`, a 56 s wait for the network list, and
   `Contract Loading Error` with `signal is aborted without reason` (adapter-evm-core
   Sourcify fetch has a 4 s limit). Cause not found. When an online journey fails like
   this, report it as an environment failure with `console.log`, prove what you can with
-  the offline journey, and do not raise adapter timeouts to make it pass.
+  `evm-contract-form`, and do not raise adapter timeouts to make it pass.
 - The RPC/explorer health banners after picking Sepolia (`RPC Provider Unavailable`,
   `Block Explorer Unavailable: API key is required...`) do not block the wizard; pasted
   ABIs load without them.
