@@ -25,6 +25,8 @@ UI_BUILDER_SOURCE="${UI_BUILDER_SOURCE:-https://github.com/OpenZeppelin/ui-build
 UI_BUILDER_REF="${UI_BUILDER_REF:-main}"
 
 PLAYWRIGHT_VERSION="1.65.1"
+# Hard limit for each install step (adapter build + consumer install, Playwright, Chromium).
+INSTALL_TIMEOUT="${VERIFY_INSTALL_TIMEOUT:-1800}"
 export PLAYWRIGHT_BROWSERS_PATH="$WORK_DIR/browsers"
 
 log() { printf '[verify-adapters] %s\n' "$*" >&2; }
@@ -52,29 +54,54 @@ heavy() {
 }
 
 # Run a command with a hard time limit (seconds), so a hung browser cannot hold a queue
-# slot or a terminal. Uses coreutils `timeout` when present, else perl's alarm.
+# slot or a terminal. Exits 124 when the limit is hit. Uses coreutils `timeout` when
+# present, else perl's alarm.
 # Usage: with_timeout <seconds> <command...>
 with_timeout() {
   local seconds="$1"; shift
-  if command -v timeout >/dev/null 2>&1; then timeout "$seconds" "$@"
-  else perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$seconds" "$@"; fi
+  if command -v timeout >/dev/null 2>&1; then timeout "$seconds" "$@"; return; fi
+  local status=0
+  perl -e 'alarm shift; exec @ARGV or die "exec failed: $!"' "$seconds" "$@" || status=$?
+  # The alarm kills the command with SIGALRM (128+14); report it like coreutils timeout.
+  ((status == 142)) && status=124
+  return "$status"
+}
+
+# A heavy command with a hard time limit: queued, and never holds its slot forever.
+# Usage: heavy_with_timeout "<what>" <seconds> <command...>
+heavy_with_timeout() {
+  local label="$1" seconds="$2"; shift 2
+  heavy "$label" bash "$SCRIPTS_DIR/run-with-timeout.sh" "$seconds" "$@"
 }
 
 # Current run id (set by launch.sh). Evidence for the run goes to $EVIDENCE_ROOT/<id>.
 current_run_id() { cat "$RUN_DIR/run-id" 2>/dev/null || true; }
 
-# PID of the process group leader launch.sh started for the dev server, if alive.
+# True while any process of the group is alive (the leader may exit before its children).
+process_group_alive() { kill -0 -- "-$1" 2>/dev/null; }
+
+# Process group launch.sh started for the dev server, if any of it is alive.
 running_app_pgid() {
   local pgid
   pgid="$(cat "$RUN_DIR/app.pgid" 2>/dev/null || true)"
-  [[ -n "$pgid" ]] && kill -0 "$pgid" 2>/dev/null && echo "$pgid"
+  [[ -n "$pgid" ]] && process_group_alive "$pgid" && echo "$pgid"
   return 0
 }
 
-# Fingerprint of this checkout's adapter sources: HEAD plus a hash of uncommitted changes.
+# Inputs of the adapter build. Commits that touch only other files (this skill, docs)
+# do not make an install stale.
+BUILD_INPUTS=(packages pnpm-lock.yaml tsconfig.json tsconfig.base.json tsconfig.node.json)
+
+# Fingerprint of the build inputs: the committed `packages` tree, plus a hash of the
+# other committed inputs and of uncommitted and untracked changes to any of them.
 adapters_fingerprint() {
-  local head dirty
-  head="$(git -C "$ADAPTERS_ROOT" rev-parse HEAD)"
-  dirty="$( (git -C "$ADAPTERS_ROOT" diff HEAD -- packages; git -C "$ADAPTERS_ROOT" ls-files --others --exclude-standard -- packages) | shasum | cut -c1-12)"
-  echo "$head+$dirty"
+  local tree rest
+  tree="$(git -C "$ADAPTERS_ROOT" rev-parse HEAD:packages)"
+  rest="$(
+    cd "$ADAPTERS_ROOT" || exit 1
+    git ls-tree HEAD -- "${BUILD_INPUTS[@]:1}"
+    git diff HEAD -- "${BUILD_INPUTS[@]}"
+    git ls-files --others --exclude-standard -z -- "${BUILD_INPUTS[@]}" | xargs -0 shasum 2>/dev/null
+  )"
+  echo "$tree+$(printf '%s' "$rest" | shasum | cut -c1-12)"
 }

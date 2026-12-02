@@ -27,9 +27,12 @@ export default async function exportEvmRainbowKit({ page, appUrl, step, download
   const fixture = FIXTURES.evmPastedAbi;
   await step('open-builder', () => openBuilder(page, appUrl));
   await step('select-sepolia', () => selectNetwork(page, expect, fixture));
-  await step('load-contract', async () =>
-    fact('loadSummary', await loadContract(page, expect, fixture))
-  );
+  await step('load-contract', async () => {
+    const { summary, loadPath } = await loadContract(page, expect, fixture);
+    fact('loadSummary', summary);
+    // The export check does not depend on how the ABI arrived; record it anyway.
+    fact('loadPath', loadPath);
+  });
   await step('select-function', async () => {
     await continueToFunctions(page, expect);
     await expect(page.getByText('Writable Functions').first()).toBeVisible({ timeout: 60_000 });

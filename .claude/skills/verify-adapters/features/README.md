@@ -8,8 +8,9 @@ Each feature names the adapter code it exercises so a change can be mapped to a 
 
 - `bash scripts/launch.sh` finished with `ready: http://127.0.0.1:5179` and `bash scripts/doctor.sh`
   reports `doctor: healthy` (adapters packed from this checkout, versions match, not stale).
-- `evm-contract-form` and `export-evm-rainbowkit` fall back to a pasted ABI and need no
-  external host. The others need the browser to reach public testnet services: Sourcify (+ Sepolia RPC) for EVM, Stellar
+- `evm-contract-form` and `export-evm-rainbowkit` fall back to a pasted ABI when the
+  address load fails, so they run without external hosts (the address load then stays
+  unproven). The others need the browser to reach public testnet services: Sourcify (+ Sepolia RPC) for EVM, Stellar
   Testnet Soroban RPC for Stellar. UI Builder's default endpoints, no API keys.
 - Never drive an instance this run did not launch.
 
@@ -34,7 +35,8 @@ Each feature names the adapter code it exercises so a change can be mapped to a 
   file is read and asserted (`facts` holds its content).
 - A failure caused by an external service (RPC, Sourcify) is reported as that, with the
   step screenshot; it is not a pass and the journey is not edited to skip it.
-- Report the run id, journey, status, and which entry points were not covered.
+- Report the run id, journey, status, every sub-feature that is not `pass`
+  (`result.json` `subFeatures`), and which entry points were not covered.
 
 ## Feature entry contract
 
@@ -43,11 +45,32 @@ Each feature file starts with an H1 and one paragraph, then exactly four H2s in 
 
 ## Features
 
-- [Network selection](./network-selection.md): ecosystems and networks the adapters register, shown in step 1.
-- [EVM contract form](./evm-contract-form.md): load a Sepolia contract by address, pick a function, preview its form.
-- [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by id, pick a function, preview its form.
-- [Export app](./export-app.md): export a zip whose wallet config file the adapter generates (RainbowKit currently blocked by a pre-existing UI Builder crash, Stellar Wallets Kit online).
-- [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and Stellar.
+Status words:
+
+- **proven (run id)**: a journey passed through this in the named run. The evidence is in
+  `.verify-work/evidence/<run id>/` on the machine that ran it.
+- **known-failing**: the journey runs and fails at a known step, for a recorded reason.
+- **UNPROVEN**: never run to a pass. The selectors and texts in the feature file come from
+  reading UI Builder's source and have not been seen in a run. Expect to fix the journey
+  on its first run.
+
+Update a status whenever a run changes it.
+
+- [Network selection](./network-selection.md): ecosystems and networks the adapters
+  register, shown in step 1. **proven (20261202-050803)** for EVM `Sepolia` (`smoke`,
+  `evm-contract-form` step `select-sepolia`). Stellar network pick: **UNPROVEN**.
+- [EVM contract form](./evm-contract-form.md): load a Sepolia contract, pick a function,
+  preview its form. **proven (20261202-050803) on the pasted-ABI path**: `evm-load-abi`,
+  `evm-functions`, `evm-form-preview`. `evm-load-address`: **UNPROVEN** (that run's
+  address load failed and the journey fell back to the pasted ABI).
+- [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by
+  id, pick a function, preview its form. **UNPROVEN**.
+- [Export app](./export-app.md): export a zip whose wallet config file the adapter
+  generates. `export-evm-rainbowkit`: **known-failing** at step `select-rainbowkit` (run
+  20261202-044610, pre-existing UI Builder crash, see the feature's Gotchas).
+  `export-stellar-wallets-kit`: **UNPROVEN**.
+- [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and
+  Stellar. **UNPROVEN**.
 
 ## Gotchas
 

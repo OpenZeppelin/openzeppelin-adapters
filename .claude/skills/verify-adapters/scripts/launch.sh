@@ -9,7 +9,8 @@
 #   5. doctor.sh
 #
 # Usage: launch.sh [--reuse-install]
-#   --reuse-install  skip step 2-3 when the last install used the same adapter sources
+#   --reuse-install  skip steps 2-3 when the last install used the same adapter build
+#                    inputs and the same consumer commit, and its manifest is present
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -30,25 +31,41 @@ echo "$run_id" >"$RUN_DIR/run-id"
 log "run id $run_id, evidence in $EVIDENCE_ROOT/$run_id"
 
 fingerprint="$(adapters_fingerprint)"
-stamp_fingerprint="$(node -e 'try{console.log(require(process.argv[1]).fingerprint)}catch{}' "$INSTALL_STAMP")"
-if $reuse_install && [[ "$stamp_fingerprint" == "$fingerprint" ]]; then
-  log "reusing install for adapters $fingerprint"
+consumer_head="$(git -C "$CONSUMER_DIR" rev-parse HEAD)"
+
+# The last install is reusable when it was built from the same adapter inputs into the
+# same consumer commit, and oz-ui-dev's manifest of packed packages is still there.
+install_reusable() {
+  [[ -f "$CONSUMER_DIR/.packed-packages/local-dev/adapters.json" ]] || return 1
+  node -e '
+    const [stamp, fingerprint, consumerHead] = process.argv.slice(1);
+    try {
+      const s = require(stamp);
+      process.exit(s.fingerprint === fingerprint && s.consumerHead === consumerHead ? 0 : 1);
+    } catch { process.exit(1); }
+  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head"
+}
+
+if $reuse_install && install_reusable; then
+  log "reusing install for adapters $fingerprint (consumer ${consumer_head:0:12})"
 else
   log "preparing consumer clone (ui-* peer pins, local tarball build approvals)"
   node "$SCRIPTS_DIR/prepare-consumer.mjs" "$ADAPTERS_ROOT" "$CONSUMER_DIR" | tee "$launch_evidence/consumer-scaffolding.json"
   cli_range="$(node -e 'console.log(require(process.argv[1]).devDependencies["@openzeppelin/ui-dev-cli"])' "$CONSUMER_DIR/package.json")"
   log "building + packing adapters and reinstalling consumer (oz-ui-dev@$cli_range); log: $launch_evidence/install.log"
-  if ! heavy "build+install local adapters" env LOCAL_ADAPTERS_PATH="$ADAPTERS_ROOT" \
+  if ! heavy_with_timeout "build+install local adapters" "$INSTALL_TIMEOUT" env LOCAL_ADAPTERS_PATH="$ADAPTERS_ROOT" \
     pnpm --dir "$CONSUMER_DIR" dlx "@openzeppelin/ui-dev-cli@$cli_range" \
     use local --project "$CONSUMER_DIR" --family adapters >"$launch_evidence/install.log" 2>&1; then
     tail -40 "$launch_evidence/install.log" >&2
     die "local adapters install failed; full log: $launch_evidence/install.log"
   fi
+  # installRunId names the run whose launch/install.log produced this install.
   node -e '
     const fs = require("fs");
-    const [stamp, fingerprint, consumerHead] = process.argv.slice(1);
-    fs.writeFileSync(stamp, JSON.stringify({ fingerprint, consumerHead, installedAt: new Date().toISOString() }, null, 2) + "\n");
-  ' "$INSTALL_STAMP" "$fingerprint" "$(git -C "$CONSUMER_DIR" rev-parse HEAD)"
+    const [stamp, fingerprint, consumerHead, installRunId, installLog] = process.argv.slice(1);
+    const record = { fingerprint, consumerHead, installRunId, installLog, installedAt: new Date().toISOString() };
+    fs.writeFileSync(stamp, JSON.stringify(record, null, 2) + "\n");
+  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head" "$run_id" "$launch_evidence/install.log"
 fi
 cp "$INSTALL_STAMP" "$launch_evidence/install-stamp.json"
 git -C "$CONSUMER_DIR" diff >"$launch_evidence/consumer-scaffolding.diff"
@@ -73,7 +90,7 @@ trap stop_on_failure EXIT
 
 for _ in $(seq 1 120); do
   curl -fsS -o /dev/null "$APP_URL/" 2>/dev/null && break
-  kill -0 "$app_pgid" 2>/dev/null || { tail -30 "$RUN_DIR/app.log" >&2; die "Vite exited during startup"; }
+  process_group_alive "$app_pgid" || { tail -30 "$RUN_DIR/app.log" >&2; die "Vite exited during startup"; }
   sleep 1
 done
 curl -fsS -o /dev/null "$APP_URL/" || die "Vite did not answer on $APP_URL within 120s"
@@ -84,5 +101,5 @@ log "waiting for the builder UI to render (first load pre-bundles dependencies)"
 with_timeout 600 env VERIFY_PORT="$VERIFY_PORT" node "$SCRIPTS_DIR/drive.mjs" smoke --out "$launch_evidence" ||
   die "app did not become usable within 10 min; see $launch_evidence"
 
-bash "$SCRIPTS_DIR/doctor.sh"
+bash "$SCRIPTS_DIR/doctor.sh" | tee "$launch_evidence/doctor.txt"
 log "ready: $APP_URL (pgid $app_pgid)"

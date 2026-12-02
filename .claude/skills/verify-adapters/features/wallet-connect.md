@@ -8,8 +8,8 @@ connect UI and connector discovery.
 ## Sub-features
 
 - `connect-button` shows `Connect Wallet` in the header once a network is chosen.
-- `connect-dialog-evm` opens the EVM connector dialog (`Select a wallet provider to connect with this application.`).
-- `connect-dialog-stellar` opens the Stellar dialog (`Loading available wallets...` then the list).
+- `connect-dialog-evm` opens the EVM connector dialog (source text: `Select a wallet provider to connect with this application.`).
+- `connect-dialog-stellar` opens the Stellar dialog (source text: `Loading available wallets...`, then the list).
 - `connect-account` connects an account and shows its address (needs a wallet; no journey).
 
 ## How to get to it (user POV)
@@ -18,12 +18,16 @@ connect UI and connector discovery.
 
 ## Driving it with drive.sh
 
+Status: **UNPROVEN**. The journey has never run to a pass. The dialog texts below come
+from the adapters' and UI Builder's source, not from a run; expect to adjust the journey on
+its first run.
+
 Preconditions:
 
 - Baseline preconditions from the README hold.
 
-- **EVM dialog.** Choose `Sepolia`, then `Connect Wallet`. Run `bash scripts/drive.sh wallet-connect-dialog` (step `evm-connect-dialog`). A dialog titled `Connect Wallet` opens; its text is saved as `facts.evmDialog`. With no extension it reads `No wallet connectors available.`
-- **Stellar dialog.** `Back`, choose `Stellar Testnet`, then `Connect Wallet`. Step `stellar-connect-dialog`. The dialog finishes loading; text in `facts.stellarDialog`.
+- **EVM dialog.** Choose `Sepolia`, then `Connect Wallet`. Run `bash scripts/drive.sh wallet-connect-dialog` (step `evm-connect-dialog`). Expected: a dialog titled `Connect Wallet` opens; its text is saved as `facts.evmDialog`. With no extension it should read `No wallet connectors available.`
+- **Stellar dialog.** `Back`, choose `Stellar Testnet`, then `Connect Wallet`. Step `stellar-connect-dialog`. Expected: the dialog finishes loading; text in `facts.stellarDialog`.
 - **Proof.** Screenshots `03-evm-connect-dialog.png`, `06-stellar-connect-dialog.png`, `result.json` `status: pass`.
 
 ## Gotchas

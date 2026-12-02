@@ -15,8 +15,8 @@ pgid="$(running_app_pgid)"
 if [[ -n "$pgid" ]]; then
   log "stopping dev server process group $pgid"
   kill -TERM -- "-$pgid" 2>/dev/null || true
-  for _ in $(seq 1 20); do kill -0 "$pgid" 2>/dev/null || break; sleep 0.5; done
-  kill -0 "$pgid" 2>/dev/null && kill -KILL -- "-$pgid" 2>/dev/null || true
+  for _ in $(seq 1 20); do process_group_alive "$pgid" || break; sleep 0.5; done
+  process_group_alive "$pgid" && kill -KILL -- "-$pgid" 2>/dev/null || true
 fi
 
 if [[ -n "$run_id" && -f "$RUN_DIR/app.log" ]]; then

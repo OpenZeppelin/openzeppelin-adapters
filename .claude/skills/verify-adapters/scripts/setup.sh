@@ -3,7 +3,8 @@
 # inside .verify-work/. Safe to re-run; existing pieces are reused.
 #
 # Usage: setup.sh [--refresh-consumer]
-#   --refresh-consumer  delete and re-clone the consumer (drops peer-alignment edits)
+#   --refresh-consumer  delete and re-clone the consumer (drops peer-alignment edits and
+#                       the install stamp, so the next launch reinstalls)
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -14,8 +15,8 @@ mkdir -p "$WORK_DIR" "$EVIDENCE_ROOT"
 
 if $refresh && [[ -d "$CONSUMER_DIR" ]]; then
   [[ -n "$(running_app_pgid)" ]] && die "dev server still running; run cleanup.sh first"
-  log "removing consumer clone $CONSUMER_DIR"
-  rm -rf "$CONSUMER_DIR"
+  log "removing consumer clone $CONSUMER_DIR and its install stamp"
+  rm -rf "$CONSUMER_DIR" "$INSTALL_STAMP"
 fi
 
 if [[ ! -d "$CONSUMER_DIR/.git" ]]; then
@@ -32,10 +33,13 @@ if [[ ! -x "$DRIVER_DIR/node_modules/.bin/playwright" ]]; then
   log "installing playwright@$PLAYWRIGHT_VERSION into $DRIVER_DIR"
   mkdir -p "$DRIVER_DIR"
   echo '{"name":"verify-adapters-driver","private":true,"type":"module"}' >"$DRIVER_DIR/package.json"
-  heavy "install playwright" npm --prefix "$DRIVER_DIR" install --no-audit --no-fund --silent "playwright@$PLAYWRIGHT_VERSION"
+  # Its own pnpm project, outside the adapters workspace (the repo uses pnpm only).
+  heavy_with_timeout "install playwright" "$INSTALL_TIMEOUT" \
+    pnpm --dir "$DRIVER_DIR" --ignore-workspace add "playwright@$PLAYWRIGHT_VERSION"
 fi
 if ! ls "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-* >/dev/null 2>&1; then
   log "installing chromium into $PLAYWRIGHT_BROWSERS_PATH"
-  heavy "install chromium" "$DRIVER_DIR/node_modules/.bin/playwright" install chromium
+  heavy_with_timeout "install chromium" "$INSTALL_TIMEOUT" \
+    "$DRIVER_DIR/node_modules/.bin/playwright" install chromium
 fi
 log "setup complete"

@@ -11,12 +11,20 @@
  * Every journey runs in a fresh browser context (empty localStorage/IndexedDB), so
  * saved contract UIs from earlier runs never leak in. Each `step` captures a screenshot
  * and an ARIA snapshot; the run ends with result.json, console.log and any downloads.
- * Exit code: 0 when every step passed, 1 otherwise.
+ *
+ * result.json `status`: `pass` (every step passed and no sub-feature is unproven),
+ * `partial` (every step passed but a sub-feature the journey covers was not shown
+ * working, e.g. it used a fallback path), or `fail`.
+ * Exit code: 0 pass, 1 fail, 3 partial.
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+/** Sub-feature outcomes a journey can record; `unproven` makes the run `partial`. */
+const SUB_FEATURE_STATUSES = ['pass', 'unproven', 'skipped'];
+const EXIT_CODES = { pass: 0, fail: 1, partial: 3 };
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const adaptersRoot = path.resolve(scriptsDir, '../../../..');
@@ -139,6 +147,7 @@ async function main() {
     steps: [],
     downloads: [],
     facts: {},
+    subFeatures: {},
   };
   let stepIndex = 0;
 
@@ -183,21 +192,38 @@ async function main() {
     result.facts[key] = value;
   }
 
+  /**
+   * Records whether a sub-feature from the journey's feature file was shown working
+   * (`pass`), attempted but not shown (`unproven`), or not exercised on this path
+   * (`skipped`). `detail` says why, so a fallback is never reported as the real thing.
+   */
+  function subFeature(name, status, detail) {
+    if (!SUB_FEATURE_STATUSES.includes(status)) {
+      throw new Error(`sub-feature status must be one of ${SUB_FEATURE_STATUSES.join(', ')}`);
+    }
+    result.subFeatures[name] = detail ? { status, detail } : { status };
+  }
+
   let ok = true;
   try {
-    await journey({ page, context, appUrl, out, step, download, fact, expect });
+    await journey({ page, context, appUrl, out, step, download, fact, subFeature, expect });
   } catch (error) {
     ok = false;
     console.error(`[drive] ${args.journey} failed: ${error.message.split('\n')[0]}`);
   } finally {
-    result.status = ok ? 'pass' : 'fail';
+    const unproven = Object.values(result.subFeatures).some((s) => s.status === 'unproven');
+    result.status = !ok ? 'fail' : unproven ? 'partial' : 'pass';
     result.finishedAt = new Date().toISOString();
     fs.writeFileSync(path.join(out, 'console.log'), `${consoleLines.join('\n')}\n`);
     fs.writeFileSync(path.join(out, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
     await browser.close();
   }
   console.log(`[drive] ${args.journey}: ${result.status} (${result.steps.length} steps) -> ${out}`);
-  process.exit(ok ? 0 : 1);
+  for (const [name, { status, detail }] of Object.entries(result.subFeatures)) {
+    if (status !== 'pass')
+      console.log(`[drive]   ${name}: ${status}${detail ? ` (${detail})` : ''}`);
+  }
+  process.exit(EXIT_CODES[result.status]);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

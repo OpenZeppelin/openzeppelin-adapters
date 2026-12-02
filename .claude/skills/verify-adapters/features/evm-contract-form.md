@@ -28,11 +28,14 @@ Preconditions:
 - Contract `0x753E2CFc06cF3bD485B846238828a9DA543BFF41` is verified on Sepolia (UI Builder's documented example). If the browser cannot reach Sourcify, the journey pastes the fallback ABI (`FIXTURES.evmPastedAbi`), so it also runs offline.
 
 - **Pick network.** Choose `Ethereum (EVM)` then `Sepolia`. Run `bash scripts/drive.sh evm-contract-form` (step `select-sepolia`). The `Contract Address` field appears.
-- **Load by address.** Fill `Contract Address`. Step `load-contract`. Online: alert `Contract loaded` with `Contract <name> loaded successfully with <N> functions`. Offline: after `Contract Loading Error` the fallback ABI is pasted and the alert reads `processed successfully with 2 functions`. The sentence is saved as `facts.loadSummary` and tells which path ran.
+- **Load by address.** Fill `Contract Address`. Step `load-contract`. The path taken is saved as `facts.loadPath` and the alert sentence as `facts.loadSummary`.
+  - `address`: the adapter fetched the ABI; the alert reads `Contract <name> loaded successfully with <N> functions`. `subFeatures.evm-load-address` is `pass`, `evm-load-abi` is `skipped`.
+  - `pasted-abi-fallback`: the address load ended in `Contract Loading Error`, the fallback ABI was pasted, and the alert reads `processed successfully with 2 functions`. `evm-load-address` is `unproven` and `evm-load-abi` is `pass`; the run's status is `partial` (exit 3), never `pass`.
 - **List functions.** Choose `Next`. Step `list-functions`. `Select Contract Function` with `Writable Functions`; names saved as `facts.writableFunctions`.
 - **Pick function.** Filter by the first listed writable function, choose its row. Step `select-function`. Customize opens with tabs `General`, `Fields`, `Execution Method`, `UI Kit`.
 - **Preview form.** Choose `Preview Form`. Step `preview-form`. The preview shows the function's inputs; labels saved as `facts.previewFieldLabels` (non-empty required).
-- **Proof.** `.verify-work/evidence/<run-id>/evm-contract-form/` with `03-load-contract.png`, `05-select-function.png`, `06-preview-form.png`, and `result.json` `status: pass`. This journey uses the builder's default (custom) wallet UI and never selects RainbowKit.
+- **Proof.** `.verify-work/evidence/<run-id>/evm-contract-form/` with `03-load-contract.png`, `05-select-function.png`, `06-preview-form.png`, and `result.json`. `status: pass` with `facts.loadPath: address` proves all four sub-features except `evm-load-abi` (skipped). `status: partial` with `pasted-abi-fallback` proves `evm-load-abi`, `evm-functions` and `evm-form-preview` only. This journey uses the builder's default (custom) wallet UI and never selects RainbowKit.
+- **Proven so far.** Run `20261202-050803` took the pasted-ABI path (before the journey recorded `loadPath`): `evm-load-abi`, `evm-functions` and `evm-form-preview` passed; `evm-load-address` was not shown.
 - **Pasted ABI (offline).** Type the address and let that load settle (loaded or `Contract Loading Error`), then paste ABI JSON into the textbox `Contract ABI (Optional)`; the adapter parses it without network access and the alert reads `processed successfully with <N> functions`. This is the fallback path of `load-contract` above.
 
 ## Gotchas

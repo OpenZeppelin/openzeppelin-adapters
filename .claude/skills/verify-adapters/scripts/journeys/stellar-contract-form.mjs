@@ -21,7 +21,7 @@ export default async function stellarContractForm({ page, appUrl, step, fact, ex
   await step('open-builder', () => openBuilder(page, appUrl));
   await step('select-stellar-testnet', () => selectNetwork(page, expect, fixture));
   await step('load-contract', async () =>
-    fact('loadSummary', await loadContract(page, expect, fixture))
+    fact('loadSummary', (await loadContract(page, expect, fixture)).summary)
   );
   await step('list-functions', async () => {
     await continueToFunctions(page, expect);

@@ -86,8 +86,15 @@ async function waitForLoadOutcome(page, expect, loadedText = LOADED) {
   return (await loaded.first().isVisible()) ? 'loaded' : 'failed';
 }
 
+/** How loadContract got the contract definition. */
+export const LOAD_PATH = { address: 'address', pastedAbiFallback: 'pasted-abi-fallback' };
+
 /**
  * Enters the contract address and waits for the adapter to load its definition.
+ * Returns `{ summary, loadPath }`; `loadPath` says whether the address load worked or the
+ * fixture's ABI was pasted after it failed, so a journey never reports a fallback as an
+ * address load.
+ *
  * With a fallback ABI (fixture.abi), the address-based load is allowed to settle first
  * and the ABI is pasted only if that load failed (offline):
  * UI Builder does not cancel a superseded load, so a slow address fetch that fails
@@ -95,23 +102,22 @@ async function waitForLoadOutcome(page, expect, loadedText = LOADED) {
  */
 export async function loadContract(page, expect, fixture) {
   await page.getByLabel(fixture.addressLabel).fill(fixture.address);
-  if (fixture.abi) {
-    // Online, the address load succeeds and its fetched definition is used as is.
-    if ((await waitForLoadOutcome(page, expect)) === 'loaded') {
-      return (await page.getByText(LOADED).first().innerText()).trim();
-    }
-    await page.getByRole('textbox', { name: 'Contract ABI (Optional)' }).fill(fixture.abi);
-    // The first load's error alert may still be shown, so wait for the success text itself.
-    await expect(page.getByText(/processed successfully with \d+ functions/).first()).toBeVisible({
-      timeout: 120_000,
-    });
-  } else if ((await waitForLoadOutcome(page, expect)) !== 'loaded') {
+  const outcome = await waitForLoadOutcome(page, expect);
+  if (outcome === 'loaded') {
+    const summary = (await page.getByText(LOADED).first().innerText()).trim();
+    return { summary, loadPath: LOAD_PATH.address };
+  }
+  if (!fixture.abi) {
     const failed = page.getByText(LOAD_FAILED).first();
     throw new Error(
       `contract did not load: ${(await failed.locator('..').innerText()).slice(0, 300)}`
     );
   }
-  return (await page.getByText(LOADED).first().innerText()).trim();
+  await page.getByRole('textbox', { name: 'Contract ABI (Optional)' }).fill(fixture.abi);
+  // The first load's error alert may still be shown, so wait for the success text itself.
+  const processed = page.getByText(/processed successfully with \d+ functions/).first();
+  await expect(processed).toBeVisible({ timeout: 120_000 });
+  return { summary: (await processed.innerText()).trim(), loadPath: LOAD_PATH.pastedAbiFallback };
 }
 
 /** Continues from Load Contract to the Select Function step. */
