@@ -41,11 +41,11 @@
     "test:watch": "vitest"
   },
   "peerDependencies": {
-    "@openzeppelin/adapter-evm": "^6.1.0",
+    "@openzeppelin/adapter-evm": "^6.1.1",
     "@openzeppelin/adapter-midnight": "^6.0.1",
-    "@openzeppelin/adapter-polkadot": "^7.0.0",
+    "@openzeppelin/adapter-polkadot": "^7.0.1",
     "@openzeppelin/adapter-solana": "^6.0.0",
-    "@openzeppelin/adapter-stellar": "^6.0.0",
+    "@openzeppelin/adapter-stellar": "^6.0.1",
     "vite": "^7.0.0 || ^8.0.0"
   },
   "peerDependenciesMeta": {
