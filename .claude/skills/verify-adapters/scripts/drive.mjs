@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+/**
+ * Drive the running UI Builder through one journey and capture evidence.
+ *
+ * Usage: drive.mjs <journey> [--out <dir>] [--headed]
+ *   journey  `smoke` or a file name in ./journeys (without .mjs), e.g. `evm-contract-form`
+ *   --out    evidence directory (default: .verify-work/evidence/<run-id>/<journey>)
+ *   --headed show the browser window
+ * Env: VERIFY_PORT (5179), VERIFY_CHROMIUM_ARGS (extra Chromium flags, space-separated)
+ *
+ * Every journey runs in a fresh browser context (empty localStorage/IndexedDB), so
+ * saved contract UIs from earlier runs never leak in. Each `step` captures a screenshot
+ * and an ARIA snapshot; the run ends with result.json, console.log and any downloads.
+ * Exit code: 0 when every step passed, 1 otherwise.
+ */
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const adaptersRoot = path.resolve(scriptsDir, '../../../..');
+const workDir = process.env.VERIFY_WORK_DIR ?? path.join(adaptersRoot, '.verify-work');
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(workDir, 'browsers');
+
+const require = createRequire(path.join(workDir, 'driver', 'package.json'));
+const { chromium, expect } = loadPlaywright();
+
+function loadPlaywright() {
+  try {
+    const { chromium } = require('playwright');
+    const { expect } = require('playwright/test');
+    return { chromium, expect };
+  } catch {
+    console.error('Playwright driver missing. Run .claude/skills/verify-adapters/scripts/setup.sh');
+    process.exit(2);
+  }
+}
+
+function parseArgs(argv) {
+  const args = { journey: argv[0], headed: false, out: null };
+  for (let i = 1; i < argv.length; i += 1) {
+    if (argv[i] === '--headed') args.headed = true;
+    else if (argv[i] === '--out') args.out = argv[++i];
+    else throw new Error(`unknown argument ${argv[i]}`);
+  }
+  if (!args.journey) throw new Error('usage: drive.mjs <journey> [--out <dir>] [--headed]');
+  return args;
+}
+
+function readRunId() {
+  try {
+    return fs.readFileSync(path.join(workDir, 'run', 'run-id'), 'utf8').trim();
+  } catch {
+    return 'adhoc';
+  }
+}
+
+/** Vite transforms and pre-bundles every adapter on the first load; minutes on a busy machine. */
+export const NAVIGATION_TIMEOUT_MS = 300_000;
+
+/**
+ * Waits until the builder is usable: the first wizard step is shown and the adapter has
+ * produced its network list. The hero text and the search box render while the list
+ * still says "Loading available networks...", so wait for that to go away.
+ */
+export async function waitForBuilderReady(page) {
+  await expect(page.getByLabel('Step 1: Select Blockchain')).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await expect(page.getByPlaceholder('Search networks...')).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await expect(page.getByText('Loading available networks...')).toHaveCount(0, {
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await expect(page.getByRole('heading', { name: 'Testnet' }).first()).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+}
+
+const builtinJourneys = {
+  async smoke({ page, appUrl, step }) {
+    await step('app-ready', async () => {
+      await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: NAVIGATION_TIMEOUT_MS });
+      await waitForBuilderReady(page);
+    });
+  },
+};
+
+async function loadJourney(name) {
+  if (builtinJourneys[name]) return builtinJourneys[name];
+  const file = path.join(scriptsDir, 'journeys', `${name}.mjs`);
+  if (!fs.existsSync(file)) {
+    const available = [
+      ...Object.keys(builtinJourneys),
+      ...fs
+        .readdirSync(path.join(scriptsDir, 'journeys'))
+        .filter((f) => !f.startsWith('_'))
+        .map((f) => f.replace(/\.mjs$/, '')),
+    ];
+    throw new Error(`unknown journey "${name}". Available: ${available.join(', ')}`);
+  }
+  return (await import(pathToFileURL(file).href)).default;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const port = process.env.VERIFY_PORT ?? '5179';
+  const appUrl = `http://127.0.0.1:${port}`;
+  const runId = readRunId();
+  const out = path.resolve(args.out ?? path.join(workDir, 'evidence', runId, args.journey));
+  fs.mkdirSync(path.join(out, 'downloads'), { recursive: true });
+
+  const journey = await loadJourney(args.journey);
+  // Extra Chromium flags, e.g. VERIFY_CHROMIUM_ARGS="--headless=new" (see README Gotchas).
+  const chromiumArgs = (process.env.VERIFY_CHROMIUM_ARGS ?? '').split(' ').filter(Boolean);
+  const browser = await chromium.launch({ headless: !args.headed, args: chromiumArgs });
+  const context = await browser.newContext({
+    acceptDownloads: true,
+    viewport: { width: 1440, height: 1000 },
+  });
+  const page = await context.newPage();
+
+  const consoleLines = [];
+  page.on('console', (msg) => consoleLines.push(`[${msg.type()}] ${msg.text()}`));
+  page.on('pageerror', (error) => consoleLines.push(`[pageerror] ${error.message}`));
+
+  const result = {
+    journey: args.journey,
+    runId,
+    appUrl,
+    startedAt: new Date().toISOString(),
+    steps: [],
+    downloads: [],
+    facts: {},
+  };
+  let stepIndex = 0;
+
+  /** Runs one user action, then captures screenshot + ARIA snapshot of the resulting state. */
+  async function step(name, action) {
+    stepIndex += 1;
+    const prefix = `${String(stepIndex).padStart(2, '0')}-${name}`;
+    const entry = { name, ok: false };
+    result.steps.push(entry);
+    try {
+      await action();
+      entry.ok = true;
+    } catch (error) {
+      entry.error = error.message.split('\n').slice(0, 6).join('\n');
+      throw error;
+    } finally {
+      // Viewport only: the app scrolls inside a fixed-height <main>, and full-page
+      // captures of that layout come out blank.
+      await page.screenshot({ path: path.join(out, `${prefix}.png`) }).catch(() => {});
+      const aria = await page
+        .locator('body')
+        .ariaSnapshot()
+        .catch(() => '');
+      fs.writeFileSync(path.join(out, `${prefix}.aria.yml`), aria);
+    }
+  }
+
+  /** Saves a download triggered by `trigger` and returns its local path. */
+  async function download(trigger) {
+    const [dl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 120_000 }),
+      trigger(),
+    ]);
+    const target = path.join(out, 'downloads', dl.suggestedFilename());
+    await dl.saveAs(target);
+    result.downloads.push(path.relative(out, target));
+    return target;
+  }
+
+  /** Records an observed value in result.json (e.g. a generated file's content). */
+  function fact(key, value) {
+    result.facts[key] = value;
+  }
+
+  let ok = true;
+  try {
+    await journey({ page, context, appUrl, out, step, download, fact, expect });
+  } catch (error) {
+    ok = false;
+    console.error(`[drive] ${args.journey} failed: ${error.message.split('\n')[0]}`);
+  } finally {
+    result.status = ok ? 'pass' : 'fail';
+    result.finishedAt = new Date().toISOString();
+    fs.writeFileSync(path.join(out, 'console.log'), `${consoleLines.join('\n')}\n`);
+    fs.writeFileSync(path.join(out, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);
+    await browser.close();
+  }
+  console.log(`[drive] ${args.journey}: ${result.status} (${result.steps.length} steps) -> ${out}`);
+  process.exit(ok ? 0 : 1);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(`[drive] ${error.message}`);
+    process.exit(2);
+  });
+}
