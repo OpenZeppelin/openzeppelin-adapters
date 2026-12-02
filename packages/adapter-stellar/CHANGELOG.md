@@ -1,5 +1,11 @@
 # @openzeppelin/transaction-form-adapter-stellar
 
+## 6.0.2
+
+### Patch Changes
+
+- [#103](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/103) [`512b01f`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/512b01f09deddd456e74499fd69bee891fa3e1a1) Thanks [@pasevin](https://github.com/pasevin)! - Load the Stellar Asset Contract spec from a fixed commit of `stellar/stellar-asset-contract-spec` (`970befc24b80c81568719c0539a8923ff2f01e4e`) instead of its `main` branch. The spec on `main` now uses the protocol 30 JSON format, which the bundled `@stellar/stellar-xdr-json` 23 cannot read, so Stellar Asset Contracts failed to load with `missing field type_`. A custom `path` in the spec source config is still used as given.
+
 ## 6.0.1
 
 ### Patch Changes
