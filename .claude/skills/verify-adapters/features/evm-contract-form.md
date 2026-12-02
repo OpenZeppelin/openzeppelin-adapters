@@ -40,8 +40,8 @@ Preconditions:
 
 ## Gotchas
 
-- Without an Etherscan key the loader falls back to Sourcify (4 s limit); a Sourcify outage or the headless outbound hang (README Gotchas) shows `Contract Loading Error` / `signal is aborted without reason`. Report it as an external failure.
+- Without an Etherscan key the loader falls back to Sourcify (4 s limit); a Sourcify outage or a firewall holding Chromium's connections (README Gotchas) shows `Contract Loading Error` / `signal is aborted without reason`. Report it as an external failure.
 - `Next` is disabled until the contract loads; there is no `Next` on Select Function (choosing a row advances).
 - Function rows are `div[aria-selected]` with the name in `span[title=<name>]`, not buttons.
-- UI Builder does not cancel a superseded load: if an address fetch is still pending when a pasted ABI loads, and that fetch fails later, it clears the loaded functions (Select Function shows `Loading contract functions...` forever and the page logs `signal is aborted without reason`). Seen 2026-12-02 with the slow outbound network; a consumer (UI Builder) race, not an adapter fault. The journey waits for the address load to settle before pasting.
+- UI Builder does not cancel a superseded load: if an address fetch is still pending when a pasted ABI loads, and that fetch fails later, it clears the loaded functions (Select Function shows `Loading contract functions...` forever and the page logs `signal is aborted without reason`). Seen 2026-12-02 while a firewall delayed Chromium's connections; a consumer (UI Builder) race, not an adapter fault. The journey waits for the address load to settle before pasting.
 - Display names are capitalized (`transfer` shows as `Transfer`); overloaded functions get parameter types in the name. Match the exact `title`.

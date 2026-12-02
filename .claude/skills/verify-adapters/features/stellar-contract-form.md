@@ -18,9 +18,10 @@ Exercises Stellar contract loading, spec-to-schema type mapping and field genera
 
 ## Driving it with drive.sh
 
-Status: **UNPROVEN**. The journey has never run to a pass. The texts and handles below
-come from UI Builder's source and the EVM runs, not from a Stellar run; expect to adjust
-the journey on its first run.
+Status: **known-failing** at step `load-contract` (run `20261202-065845`; see Gotchas).
+Steps `open-builder` and `select-stellar-testnet` passed. The texts for the later steps
+come from UI Builder's source and the EVM runs, not from a Stellar run, and are
+**UNPROVEN**.
 
 Preconditions:
 
@@ -36,5 +37,6 @@ Preconditions:
 
 ## Gotchas
 
+- **Asset contract spec cannot be encoded (adapter-stellar bug, not from this skill).** A Stellar Asset Contract has no Wasm, so adapter-stellar fetches its spec from `stellar/stellar-asset-contract-spec` at `refs/heads/main` (`src/sac/spec-source.ts`) and encodes it with `@stellar/stellar-xdr-json` `^23` (`src/sac/xdr.ts`). Upstream moved that file to protocol 30 XDR on 2026-11-06 (commit `4f08d14`), and its entries no longer match what v23 expects. The console shows ``[stellar:sac:xdr] Failed to encode SAC spec to XDR missing field `type_` ``, then `Contract Loading Error` / `NO_WASM ... no published Wasm/definition`. Every asset contract fails this way, in published adapter-stellar too, because the spec is fetched from `main`. Report it as an adapter bug. Do not switch the journey to another contract to hide it.
 - Stellar testnet is reset periodically; uploaded custom contracts disappear, the native asset contract id stays the same.
 - Spec loading depends on the testnet Soroban RPC; an RPC outage shows `Contract Loading Error`. Report as external.

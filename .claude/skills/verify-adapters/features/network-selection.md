@@ -25,7 +25,7 @@ Preconditions:
 
 - **App ready.** Open the builder. Run `bash scripts/drive.sh smoke`. The pill `Step 1: Select Blockchain` is visible and the network list has loaded (`Testnet` heading) (`01-app-ready.png`).
 - **EVM network.** Choose `Ethereum (EVM)`, search `Sepolia`, choose `Sepolia`. Covered by step `select-sepolia` of `bash scripts/drive.sh evm-contract-form`. The Load Contract step shows the `Contract Address` field (`02-select-sepolia.png`).
-- **Stellar network (UNPROVEN: never run to a pass).** Choose `Stellar`, search `Stellar Testnet`, choose it. Covered by step `select-stellar-testnet` of `bash scripts/drive.sh stellar-contract-form`. Load Contract shows the `Contract ID` field.
+- **Stellar network (proven in run `20261202-065845`).** Choose `Stellar`, search `Stellar Testnet`, choose it. Covered by step `select-stellar-testnet` of `bash scripts/drive.sh stellar-contract-form`. Load Contract shows the `Contract ID` field.
 - **Proof.** The step screenshot and `.aria.yml` show the Load Contract step with the adapter-specific field label; `result.json` step `ok: true`.
 
 ## Gotchas

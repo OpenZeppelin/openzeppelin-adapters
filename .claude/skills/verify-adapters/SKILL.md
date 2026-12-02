@@ -144,9 +144,10 @@ in the feature file, rather than poking the app by hand.
   adapter-generated files read and asserted, see the feature files).
 - Network: some journeys use public testnet services as UI Builder does by default
   (Sourcify, Sepolia RPC, Stellar Soroban RPC); nothing is mocked. A failure caused by an
-  external service is reported as such. Headless Chromium's outbound connections can hang
-  on some machines even when curl works (see "Gotchas" in features/README.md); prefer
-  `evm-contract-form` (falls back to a pasted ABI offline) for a first proof.
+  external service is reported as such. A local application firewall can hold Chromium's
+  outbound connections while curl works (see "Gotchas" in features/README.md).
+  `evm-contract-form` is the quickest first proof; offline it falls back to a pasted ABI
+  and reports `partial`.
 - When reporting, give the run id, journey, `result.json` status, every sub-feature that
   is not `pass`, and the key screenshots. Use the status words from features/README.md.
 

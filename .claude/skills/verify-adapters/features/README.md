@@ -57,36 +57,39 @@ Status words:
 Update a status whenever a run changes it.
 
 - [Network selection](./network-selection.md): ecosystems and networks the adapters
-  register, shown in step 1. **proven (20261202-065333)** for EVM `Sepolia` (`smoke`,
-  `evm-contract-form` step `select-sepolia`). Stellar network pick: **UNPROVEN**.
+  register, shown in step 1. **proven (20261202-065333, 20261202-065845)** for EVM
+  `Sepolia` (`smoke`, `evm-contract-form` step `select-sepolia`) and `Stellar Testnet`
+  (`stellar-contract-form` step `select-stellar-testnet`, run 20261202-065845).
 - [EVM contract form](./evm-contract-form.md): load a Sepolia contract, pick a function,
-  preview its form. **proven (20261202-065333)** on the address path: `evm-load-address`
+  preview its form. **proven (20261202-065333, again 20261202-065845)** on the address path: `evm-load-address`
   (Sourcify fetch, 16 functions), `evm-functions`, `evm-form-preview`. `evm-load-abi`:
   **proven (20261202-050803)**, on the pasted-ABI fallback path.
 - [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by
-  id, pick a function, preview its form. **UNPROVEN**.
+  id, pick a function, preview its form. **known-failing** at step `load-contract` (run
+  20261202-065845): adapter-stellar cannot encode the current upstream Stellar Asset
+  Contract spec (see the feature's Gotchas). Function list and preview: **UNPROVEN**.
 - [Export app](./export-app.md): export a zip whose wallet config file the adapter
   generates. `export-evm-rainbowkit`: **known-failing** at step `select-rainbowkit` (run
   20261202-044610, pre-existing UI Builder crash, see the feature's Gotchas).
-  `export-stellar-wallets-kit`: **UNPROVEN**.
+  `export-stellar-wallets-kit`: **UNPROVEN**; it loads the same asset contract, so it
+  is expected to stop at the same Stellar load failure.
 - [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and
   Stellar. **UNPROVEN**.
 
 ## Gotchas
 
-- **Headless Chromium outbound hang.** On the machine this skill was built on (2026-12-02,
-  heavily loaded, several agents running), curl and Node `fetch` reached Sourcify in
-  ~0.2 s, yet Chromium navigations to Sourcify, Soroban RPC, Etherscan and Google Fonts
-  hung: all three timed out at 15 s with the headless shell (also with
-  `--disable-features=AsyncDns` and `NetworkServiceInProcess2`), all three at 40 s with
-  `channel: 'chromium'`, and a repeat with the headless shell gave Sourcify timeout,
-  Soroban 405 after 10 s, Etherscan 200 after 0.5 s. `--headless=new` once answered
-  after 14.6 s, then fast. In the app this shows as `RPC Provider Unavailable /
-Connection timeout after 5000ms`, a 56 s wait for the network list, and
-  `Contract Loading Error` with `signal is aborted without reason` (adapter-evm-core
-  Sourcify fetch has a 4 s limit). Cause not found. When an online journey fails like
-  this, report it as an environment failure with `console.log`, prove what you can with
-  `evm-contract-form`, and do not raise adapter timeouts to make it pass.
+- **Chromium blocked by a local firewall.** On the machine this skill was built on, an
+  application firewall (LuLu) held Chrome/Chromium's outbound connections while its
+  allow prompts were unanswered. curl and Node `fetch` reached the same hosts in ~0.2 s.
+  Chromium navigations to Sourcify, Soroban RPC and Etherscan timed out or answered
+  after 10-40 s, and Chromium flags made no difference. In the app this showed as
+  `RPC Provider Unavailable / Connection timeout after 5000ms`, a 56 s wait for the
+  network list, and `Contract Loading Error` with `signal is aborted without reason`
+  (the adapter-evm-core Sourcify fetch has a 4 s limit). Once the prompts were allowed,
+  the address load worked (run `20261202-065333`). If online journeys fail this way while
+  curl works, look for a pending firewall prompt for Chromium (the Playwright binaries in
+  `.verify-work/browsers/`) before blaming an adapter or the service. Report it as an
+  environment failure with `console.log`, and do not raise adapter timeouts to make it pass.
 - The RPC/explorer health banners after picking Sepolia (`RPC Provider Unavailable`,
   `Block Explorer Unavailable: API key is required...`) do not block the wizard; pasted
   ABIs load without them.
