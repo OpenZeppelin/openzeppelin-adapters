@@ -138,6 +138,8 @@ async function main() {
   const consoleLines = [];
   page.on('console', (msg) => consoleLines.push(`[${msg.type()}] ${msg.text()}`));
   page.on('pageerror', (error) => consoleLines.push(`[pageerror] ${error.message}`));
+  // A reload by the dev server resets the wizard; logging each page load makes it visible.
+  page.on('load', () => consoleLines.push(`[navigation] page loaded ${page.url()}`));
 
   const result = {
     journey: args.journey,

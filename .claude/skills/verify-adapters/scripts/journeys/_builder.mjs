@@ -62,17 +62,31 @@ export async function openBuilder(page, appUrl) {
   await waitForBuilderReady(page);
 }
 
-/** Picks an ecosystem tile and a network card; the wizard moves to Load Contract. */
-export async function selectNetwork(page, expect, fixture) {
+/** One attempt: ecosystem tile, search, network card. */
+async function pickNetwork(page, fixture) {
+  await waitForNetworkList(page);
   await page.getByRole('button', { name: fixture.ecosystem }).first().click();
   // The tile click reloads the list, even for the preselected ecosystem.
   await waitForNetworkList(page);
   await page.getByPlaceholder('Search networks...').fill(fixture.network);
-  await page.getByText(fixture.network, { exact: true }).first().click();
-  // Runtime creation also loads the adapter's chunks; slow on a busy machine.
-  await expect(page.getByLabel(fixture.addressLabel)).toBeVisible({
-    timeout: NAVIGATION_TIMEOUT_MS,
-  });
+  await page.getByText(fixture.network, { exact: true }).first().click({ timeout: 60_000 });
+}
+
+/**
+ * Picks an ecosystem tile and a network card; the wizard moves to Load Contract.
+ * After a fresh install, picking a network makes Vite pre-bundle a dependency it had
+ * not seen (the adapter imports it lazily) and reload the page, which puts the wizard
+ * back on step 1 (app.log: `optimized dependencies changed. reloading`; console.log:
+ * a second `[navigation]` line). The pick is repeated until Load Contract shows.
+ */
+export async function selectNetwork(page, expect, fixture) {
+  const addressField = page.getByLabel(fixture.addressLabel);
+  await expect(async () => {
+    if (await addressField.isVisible()) return;
+    await pickNetwork(page, fixture);
+    // Runtime creation also loads the adapter's chunks; slow on a busy machine.
+    await expect(addressField).toBeVisible({ timeout: 120_000 });
+  }).toPass({ timeout: 2 * NAVIGATION_TIMEOUT_MS });
 }
 
 const LOADED = /(loaded|processed) successfully with \d+ functions/;

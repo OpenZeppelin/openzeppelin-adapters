@@ -33,6 +33,7 @@ Preconditions:
 - The hero text and the `Search networks...` box render while the list still says `Loading available networks...` (56 s on a loaded machine); wait for that text to go away and the `Testnet` heading to appear.
 - EVM is preselected on first load; a fresh browser context always starts there.
 - Clicking an ecosystem tile reloads the network list, even for the tile already selected (over 60 s once on a loaded machine). `selectNetwork` waits for the list again before it searches; a click during the reload is lost, and the wizard never reaches Load Contract.
+- After a fresh install, the first network pick can reload the whole page: the adapter lazily imports a dependency Vite had not pre-bundled (`@openzeppelin/relayer-sdk` for EVM, run `20261202-064337`). `app.log` shows `optimized dependencies changed. reloading`, and the wizard is back on step 1 with an empty search. This is a dev-server artefact, not an adapter fault. `selectNetwork` repeats the pick until Load Contract shows, and `console.log` has one `[navigation]` line per page load.
 - Network card names are the adapter's `network.name`: EVM Sepolia is `Sepolia` (not `Ethereum Sepolia`).
 - Solana is hidden by default (`core/ecosystems/registry.ts` in UI Builder); not an adapter fault.
 - If every ecosystem fails to build a runtime after a peer bump, run `doctor.sh`: `oz-ui-dev check-peers` names the stale `@openzeppelin/ui-*` package.
