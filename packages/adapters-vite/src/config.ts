@@ -85,7 +85,13 @@ function appendAliasEntries(
     // `sources` tracks which keys are taken; it has no inherited keys, unlike `target`.
     const existingSource = sources.get(find);
     if (existingSource === undefined) {
-      target[find] = replacement;
+      // Not `target[find] = …`: for the key "__proto__" that sets the prototype and drops the entry.
+      Object.defineProperty(target, find, {
+        value: replacement,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
       sources.set(find, source);
       continue;
     }
