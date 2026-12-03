@@ -134,10 +134,11 @@ has an older SDK. Keep using the fragment, directly or through `@openzeppelin/ad
 
 The `vite-config` entry is ESM-only for type-checking. Its declarations import Vite's types,
 which Vite publishes as ES modules only. A CommonJS file that imports it and type-checks with
-`node16` or `nodenext` module resolution and `skipLibCheck: false` gets `TS1479`. This was already
-the case before 7.0.0, and `@openzeppelin/adapters-vite` behaves the same. Run-time behavior is not
-affected. Write the Vite config as an ES module (`vite.config.mts`, or a package with
-`"type": "module"`), or set `skipLibCheck: true`.
+`"module": "node16"` or `"node18"` (or `"nodenext"` before TypeScript 5.8) and
+`skipLibCheck: false` gets `TS1479`. This was already the case before 7.0.0, and
+`@openzeppelin/adapters-vite` behaves the same. Run-time behavior is not affected. Write the Vite
+config as an ES module (`vite.config.mts`, or a package with `"type": "module"`), or set
+`skipLibCheck: true`.
 
 **Not supported**
 
