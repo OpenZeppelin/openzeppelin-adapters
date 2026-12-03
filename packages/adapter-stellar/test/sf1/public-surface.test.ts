@@ -2,6 +2,10 @@
  * SF-1 Tests, INV-1: the package's public surface is unchanged by the SDK 16 upgrade.
  * Compared with `baseline.8ccf829.json`, captured by importing every entry point of the
  * base commit's source on SDK 14.6.1.
+ *
+ * Later initiatives add to the surface on purpose. Each addition is listed below, by
+ * initiative and sub-feature, as runtime names and as the exact source block appended to the
+ * entry file. The baseline itself stays the before-state; anything not listed still fails.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -35,9 +39,61 @@ vi.mock('@creit.tech/stellar-wallets-kit', () => ({
   },
 }));
 
+interface SurfaceAddition {
+  /** Initiative and sub-feature that made the addition. */
+  by: string;
+  /** Entry point name, as in ENTRY_FILES. */
+  entry: string;
+  /** Runtime names the entry point gains. */
+  names: string[];
+  /** The source block added to the entry file, byte for byte. */
+  block: string;
+}
+
+const SURFACE_ADDITIONS: SurfaceAddition[] = [
+  {
+    by: '007 stellar-sac-admin, SF-3 (typed wallet-path errors, 7.1.0)',
+    entry: 'index',
+    names: [
+      'StellarTransactionAuthorizationRequiredError',
+      'StellarTransactionConfirmationTimeoutError',
+      'StellarTransactionFailedError',
+    ],
+    block: [
+      '// Typed wallet-path errors: refused before signing, failed on chain, not confirmed in time',
+      'export {',
+      '  StellarTransactionAuthorizationRequiredError,',
+      '  StellarTransactionConfirmationTimeoutError,',
+      '  StellarTransactionFailedError,',
+      "} from './transaction/errors';",
+      "export type { StellarTransactionOutcomeErrorCode } from './transaction/errors';",
+      '',
+      '',
+    ].join('\n'),
+  },
+];
+
 const baseline = readBaseline();
 const pkg = JSON.parse(readFileSync(join(PKG_DIR, 'package.json'), 'utf8'));
 const surface: Record<string, string[]> = {};
+
+/** The baseline surface plus every listed addition. */
+function expectedSurface(): Record<string, string[]> {
+  const expected = structuredClone(baseline.surface);
+  for (const { entry, names } of SURFACE_ADDITIONS) {
+    expected[entry] = [...expected[entry], ...names].sort();
+  }
+  return expected;
+}
+
+/** The entry file's text with every listed addition block removed (each must occur once). */
+function withoutAdditions(entry: string, text: string): string {
+  return SURFACE_ADDITIONS.filter((a) => a.entry === entry).reduce((acc, { by, block }) => {
+    const parts = acc.split(block);
+    if (parts.length !== 2) throw new Error(`${entry}: the block added by ${by} is not there once`);
+    return parts.join('');
+  }, text);
+}
 
 beforeAll(async () => {
   // Defined by tsdown at build time from the peer ranges.
@@ -56,22 +112,30 @@ describe('INV-1: public surface is unchanged', () => {
     expect(Object.keys(pkg.exports)).toEqual(baseline.packageJson.exportsKeys);
   });
 
-  it('INV-1: every entry point exports the same runtime names as on the base commit', () => {
-    expect(surface).toEqual(baseline.surface);
+  it('INV-1: every entry point exports the base commit’s runtime names plus the listed additions only', () => {
+    expect(surface).toEqual(expectedSurface());
   });
 
-  it('INV-1: entry files are byte-identical to the base commit, except the two SF-1 had to edit', () => {
+  it('INV-1: entry files are byte-identical to the base commit, except the two SF-1 had to edit and the listed additions', () => {
     // config.ts (dependency ranges, D7) and vite-config.ts (alias target, D5) changed by
     // design; their exported names are held by the runtime-surface test above.
     const EDITED_BY_SF1 = ['config', 'vite-config'];
-    const hash = (file: string) =>
+    const hash = (name: string, file: string) =>
       createHash('sha256')
-        .update(readFileSync(join(SRC_DIR, file)))
+        .update(withoutAdditions(name, readFileSync(join(SRC_DIR, file), 'utf8')))
         .digest('hex');
     const changed = Object.entries(ENTRY_FILES)
-      .filter(([name, file]) => hash(file) !== baseline.entryFileSha256[name])
+      .filter(([name, file]) => hash(name, file) !== baseline.entryFileSha256[name])
       .map(([name]) => name);
     expect(changed).toEqual(EDITED_BY_SF1);
+  });
+
+  it('INV-1 boundary: each listed addition is new (not in the baseline) and names a real entry point', () => {
+    for (const { by, entry, names } of SURFACE_ADDITIONS) {
+      expect(Object.keys(ENTRY_FILES), by).toContain(entry);
+      for (const name of names)
+        expect(baseline.surface[entry], `${by}: ${name}`).not.toContain(name);
+    }
   });
 
   it('INV-1: no internal SF-1 name is reachable from any entry point', () => {
