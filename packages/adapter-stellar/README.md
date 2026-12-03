@@ -22,7 +22,21 @@ It is responsible for:
 - **`@creit.tech/stellar-wallets-kit` `^1.9.5`** and **`@stellar/stellar-base` `^14.1.0`.** The adapter never imports `stellar-base`; it is declared only to satisfy the wallet kit's peer dependency, which SDK 16 no longer brings. Only strings (transaction XDR) cross the wallet kit boundary.
 - **Stricter value encoding.** SDK 16 rejects integer inputs SDK 14 silently mis-encoded (for example `"123abc"` as `u32`, or a value past the 64-bit range) and encodes `"0x10"` as 16. An argument the SDK rejects fails with a message that names it: `Invalid value for argument 2 ("amount", U64): …`.
 
-Apps exported from UI Builder get the same versions through `src/config.ts`. See the package `CHANGELOG.md` for migration notes per release.
+- **Muxed contract addresses (`W…`) are not supported.** One typed into a form is refused with `Invalid Stellar address format: W…`. They need SDK 17.
+
+Apps exported from UI Builder get the same versions through `src/config.ts`, so an exported app also needs Node.js 22 or later.
+
+### Upgrading from 6.x
+
+No import or call changes. What changes is around the adapter:
+
+1. Run on Node.js 22 or later.
+2. If your app declares `@stellar/stellar-sdk` itself, raise it to `^16.4.1` or remove it.
+3. Keep `@creit.tech/stellar-wallets-kit` on 1.9.x. Kit 2.x is not supported.
+4. If you use `@openzeppelin/adapters-vite`, update it to the major released together with adapter 7.0.0.
+5. Re-test inputs that pass numbers as strings, any code that reads contract loading errors (the `NO_WASM:` message prefix is gone; read `code`, below), and wallet signing.
+
+The 7.0.0 entry in the package `CHANGELOG.md` has the full migration notes.
 
 ### Contract loading errors
 
@@ -36,6 +50,50 @@ A contract that cannot be loaded rejects with an `Error` whose `message` is read
 | `SAC_SPEC_UNAVAILABLE`      | The contract is a Stellar Asset Contract and its spec could not be loaded |
 
 Read `code` from the error object; the error classes are not exported. Other failures keep the `Failed to load contract: …` message.
+
+```typescript
+import { ecosystemDefinition, stellarTestnet } from '@openzeppelin/adapter-stellar';
+
+const runtime = await ecosystemDefinition.createRuntime('composer', stellarTestnet);
+const contractLoading = runtime.contractLoading;
+if (!contractLoading) {
+  throw new Error('Contract loading capability not available for this profile');
+}
+
+try {
+  const schema = await contractLoading.loadContract(contractId);
+} catch (error) {
+  // `message` is ready to show. `code` is a plain string property; no class import needed.
+  const code = (error as { code?: unknown }).code;
+  if (code === 'CONTRACT_NOT_FOUND') {
+    // wrong ID, or the wrong network is selected
+  } else if (code === 'CONTRACT_TYPE_UNAVAILABLE') {
+    // the RPC endpoint could not be read; a retry may succeed
+  }
+  throw error;
+}
+```
+
+The adapter reads the contract's kind from the network first, and that read decides the outcome. If it fails, the load fails with `CONTRACT_TYPE_UNAVAILABLE`; nothing else is tried.
+
+### Vite configuration
+
+Apps bundled with Vite must use the adapter's Vite fragment, normally through `@openzeppelin/adapters-vite`:
+
+```ts
+import react from '@vitejs/plugin-react';
+
+import { defineOpenZeppelinAdapterViteConfig } from '@openzeppelin/adapters-vite';
+
+export default defineOpenZeppelinAdapterViteConfig({
+  ecosystems: ['stellar'],
+  config: {
+    plugins: [react()],
+  },
+});
+```
+
+The fragment (`getStellarViteConfig()` from `@openzeppelin/adapter-stellar/vite-config`) aliases `@stellar/stellar-sdk` to the adapter's own SDK copy, through the SDK's ES module entry. This is what keeps the adapter on SDK 16 in the browser when the app root still has an older SDK. Without the alias the adapter would run on that older SDK, and contracts with large specs would fail to load again.
 
 ---
 
@@ -189,7 +247,7 @@ adapter-stellar/
 │   └── index.ts                 # ecosystemDefinition, createRuntime, networks, capabilities
 ├── package.json
 ├── tsconfig.json
-├── tsup.config.ts
+├── tsdown.config.ts
 ├── vitest.config.ts
 └── README.md
 ```

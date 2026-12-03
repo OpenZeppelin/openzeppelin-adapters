@@ -1,0 +1,109 @@
+---
+'@openzeppelin/adapter-stellar': major
+---
+
+Upgrade to `@stellar/stellar-sdk` 16.4 so contracts with large specs load.
+
+**Why**
+
+SDK 14 refused any contract spec with more than 50 cases in one enum, union or error enum. Such a
+contract failed to load with `XDR Read Error: saw 66 length VarArray, max allowed is 50`. SDK 16
+has no such limits (the same goes for more than 10 function inputs, 40 struct fields or 50 event
+params), and it reads protocol 30 XDR.
+
+The adapter's own API is the same: no export, subpath or function signature changes. This is a
+major release because of what it requires from the app around it.
+
+**What you need to do**
+
+1. **Use Node.js 22 or later.** `@stellar/stellar-sdk` 16 declares `engines.node >=22.0.0`. On an
+   older Node the install warns and the SDK fails at runtime. This also applies to apps exported
+   from UI Builder with the Stellar adapter.
+2. **Raise or remove your own `@stellar/stellar-sdk` pin.** If your app declares the SDK itself,
+   move it to `^16.4.1` or drop it. With the adapter's Vite config the browser bundle runs the
+   adapter's SDK copy either way, but TypeScript and any Node-side code that imports the SDK
+   directly would still get your pinned version, and two copies would be installed.
+3. **Keep `@creit.tech/stellar-wallets-kit` on 1.9.x.** The adapter now requires `^1.9.5`. Kit 2.x
+   is not supported.
+4. **Update `@openzeppelin/adapters-vite`** to the major published together with this release
+   (16.0.0), if you use it. Its peer range on this adapter moves to the 7.x line. Nothing changes
+   in how you call it.
+5. **Re-test what the sections below describe:** inputs that pass numbers as strings, code that
+   reads contract loading errors, and wallet signing, including hardware wallets.
+
+**Dependencies**
+
+| Dependency                        | Before           | After                        |
+| --------------------------------- | ---------------- | ---------------------------- |
+| `@stellar/stellar-sdk`            | `^14.1.1`        | `^16.4.1`                    |
+| `@creit.tech/stellar-wallets-kit` | `^1.8.0`         | `^1.9.5`                     |
+| `@stellar/stellar-base`           | (through SDK 14) | `^14.1.0`, declared directly |
+
+- `@stellar/stellar-base` is there only for the wallet kit, which declares it as a peer
+  dependency. SDK 16 no longer brings it. The adapter never imports it, and the wallet kit modules
+  the adapter loads do not pull it into the browser bundle. npm marks the package as deprecated,
+  so the install prints a deprecation notice; that is expected.
+- Only strings cross the wallet kit boundary (the transaction as XDR going in, the signed XDR
+  coming back), so the kit's `stellar-base` 14 and the adapter's SDK 16 never share an object.
+- Peer dependencies of the adapter are the same.
+- Apps exported from UI Builder get the same three ranges from now on. Apps exported earlier are
+  not touched.
+- SDK 16 makes its HTTP requests with `fetch` instead of axios.
+
+**Integer inputs are checked more strictly**
+
+SDK 14 accepted some malformed or out-of-range integers and encoded a different number without an
+error. SDK 16 rejects them or encodes the right value:
+
+| Input                                | Before (SDK 14)           | Now (SDK 16) |
+| ------------------------------------ | ------------------------- | ------------ |
+| `"123abc"` as a 32-bit integer       | encoded 123               | rejected     |
+| `"0x10"` as a 32-bit integer         | encoded 0                 | encodes 16   |
+| one past the unsigned 64-bit maximum | encoded 0                 | rejected     |
+| one past the signed 64-bit maximum   | encoded the minimum value | rejected     |
+
+A transaction can no longer carry a silently wrong amount or ID from such an input. Input that
+used to go through is now refused, so re-test forms and any stored or scripted inputs that pass
+numbers as strings. Values that were valid before encode to the same bytes as before.
+
+The adapter's form parsing already refused integer strings with non-digit characters, so the
+first two rows matter for transaction data built without it. The two out-of-range rows apply to
+form input as well.
+
+When an argument is rejected, nothing is simulated, signed or sent, and the error names the
+argument: `Invalid value for argument 2 ("amount", U64): …`. With the EOA strategy that text
+follows the existing `Failed to execute Stellar EOA transaction: ` prefix.
+
+**Contract loading errors**
+
+A contract that cannot be loaded rejects with an `Error` whose `message` is ready to show and
+whose `code` says why:
+
+| `code`                      | When                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `CONTRACT_NOT_FOUND`        | No contract with this ID on the selected network                          |
+| `CONTRACT_WASM_NOT_FOUND`   | The contract exists, but its Wasm is not available from the network       |
+| `CONTRACT_TYPE_UNAVAILABLE` | The contract could not be read from the RPC endpoint                      |
+| `SAC_SPEC_UNAVAILABLE`      | The contract is a Stellar Asset Contract and its spec could not be loaded |
+
+- Read `code` from the error object. The error classes are not exported.
+- Error messages starting with `NO_WASM:` no longer occur. If you match on that text, switch to
+  `code`.
+- The adapter first reads what kind of contract the ID points at, and that read now decides the
+  outcome. If it fails, the load fails with `CONTRACT_TYPE_UNAVAILABLE`. Before, the adapter went
+  on and tried the SDK's generic client.
+- A Stellar Asset Contract loads only from the adapter's SAC spec. If that spec cannot be loaded,
+  the load fails with `SAC_SPEC_UNAVAILABLE`. It never falls back to the SAC interface built into
+  the SDK, which is older.
+- Other failures keep the `Failed to load contract: …` message.
+
+**Vite config**
+
+`getStellarViteConfig()` returns the same shape. Its `@stellar/stellar-sdk` alias now points at
+the SDK's ES module entry inside the adapter's own SDK copy, with the CommonJS entry as the
+fallback. The alias is what keeps the adapter on SDK 16 in the browser when the app root still
+has an older SDK. Keep using the fragment, directly or through `@openzeppelin/adapters-vite`.
+
+**Not supported**
+
+Muxed contract addresses (`W…`) are refused, as before. They need SDK 17.
