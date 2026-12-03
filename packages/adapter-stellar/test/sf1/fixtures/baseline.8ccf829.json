@@ -1,0 +1,1036 @@
+{
+  "_note": "Captured on base commit 8ccf829 with @stellar/stellar-sdk 14.6.1 by running the base source (SF-1 Tests, 2026-12-03). Do not regenerate on a later commit: it is the before-state SF-1 is compared with.",
+  "sdk": "14.6.1",
+  "surface": {
+    "index": [
+      "capabilities",
+      "capabilityFactories",
+      "createAccessControl",
+      "createAddressing",
+      "createComposerRuntime",
+      "createContractLoading",
+      "createDeclarativeRuntime",
+      "createExecution",
+      "createExplorer",
+      "createNetworkCatalog",
+      "createOperatorRuntime",
+      "createQuery",
+      "createRelayer",
+      "createRuntime",
+      "createSchema",
+      "createTransactorRuntime",
+      "createTypeMapping",
+      "createUiKit",
+      "createUiLabels",
+      "createViewerRuntime",
+      "createWallet",
+      "ecosystemDefinition",
+      "ecosystemMetadata",
+      "isStellarContractArtifacts",
+      "stellarPublic",
+      "stellarTestnet"
+    ],
+    "metadata": [
+      "ecosystemMetadata"
+    ],
+    "networks": [
+      "networks",
+      "stellarMainnetNetworks",
+      "stellarNetworks",
+      "stellarPublic",
+      "stellarTestnet",
+      "stellarTestnetNetworks"
+    ],
+    "config": [
+      "stellarAdapterConfig"
+    ],
+    "vite-config": [
+      "getStellarViteConfig"
+    ],
+    "addressing": [
+      "createAddressing"
+    ],
+    "explorer": [
+      "createExplorer"
+    ],
+    "network-catalog": [
+      "createNetworkCatalog"
+    ],
+    "ui-labels": [
+      "createUiLabels"
+    ],
+    "contract-loading": [
+      "createContractLoading"
+    ],
+    "schema": [
+      "createSchema"
+    ],
+    "type-mapping": [
+      "createTypeMapping"
+    ],
+    "query": [
+      "createQuery"
+    ],
+    "execution": [
+      "createExecution"
+    ],
+    "wallet": [
+      "createWallet"
+    ],
+    "ui-kit": [
+      "createUiKit"
+    ],
+    "relayer": [
+      "createRelayer"
+    ],
+    "access-control": [
+      "createAccessControl"
+    ],
+    "declarative": [
+      "createDeclarativeRuntime"
+    ],
+    "viewer": [
+      "createViewerRuntime"
+    ],
+    "transactor": [
+      "createTransactorRuntime"
+    ],
+    "composer": [
+      "createComposerRuntime"
+    ],
+    "operator": [
+      "createOperatorRuntime"
+    ]
+  },
+  "hints": {
+    "Address": "address",
+    "U32": "u32",
+    "U64": "u64",
+    "U128": "u128",
+    "U256": "u256",
+    "I32": "i32",
+    "I64": "i64",
+    "I128": "i128",
+    "I256": "i256",
+    "ScString": "string",
+    "ScSymbol": "symbol",
+    "Bool": "bool",
+    "Bytes": "bytes",
+    "BytesN<32>": "bytes",
+    "Timepoint": "timepoint",
+    "Duration": "duration",
+    "Void": "void",
+    "Vec<U32>": "u32",
+    "Vec<Address>": "address",
+    "Vec<Vec<I128>>": "i128",
+    "Map<ScSymbol,U32>": "map-special",
+    "Option<U64>": "u64",
+    "Option<Address>": "address",
+    "Option<Vec<U32>>": "u32",
+    "MyStruct": "mystruct",
+    "DataKey": "datakey",
+    "Tuple<U32,Address>": "tuple<u32,address>",
+    "u32": "u32",
+    "": "",
+    "Vec<>": "vec<>",
+    "Option<": "option<"
+  },
+  "encodings": {
+    "u32-string": "AAAAAwAAACo=",
+    "u32-string:native": "42",
+    "u32-number": "AAAAAwAAACo=",
+    "u32-number:native": "42",
+    "u32-max": "AAAAA/////8=",
+    "u32-max:native": "4294967295",
+    "i32-negative": "AAAABP////k=",
+    "i32-negative:native": "-7",
+    "i32-min": "AAAABIAAAAA=",
+    "i32-min:native": "-2147483648",
+    "u64-max": "AAAABf//////////",
+    "u64-max:native": "18446744073709551615",
+    "u64-zero": "AAAABQAAAAAAAAAA",
+    "u64-zero:native": "0",
+    "i64-min": "AAAABoAAAAAAAAAA",
+    "i64-min:native": "-9223372036854775808",
+    "i64-max": "AAAABn//////////",
+    "i64-max:native": "9223372036854775807",
+    "u128-max": "AAAACf////////////////////8=",
+    "u128-max:native": "340282366920938463463374607431768211455",
+    "i128-min": "AAAACoAAAAAAAAAAAAAAAAAAAAA=",
+    "i128-min:native": "-170141183460469231731687303715884105728",
+    "i128-bigint": "AAAACv//////////VKtWcxTg9S4=",
+    "i128-bigint:native": "-12345678901234567890",
+    "u256-max": "AAAAC///////////////////////////////////////////",
+    "u256-max:native": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+    "i256-min": "AAAADIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "i256-min:native": "-57896044618658097711785492504343953926634992332820282019728792003956564819968",
+    "bool-true": "AAAAAAAAAAE=",
+    "bool-true:native": "true",
+    "string": "AAAADgAAAAtoZWxsbyB3b3JsZAA=",
+    "string:native": "hello world",
+    "symbol": "AAAADwAAAAh0cmFuc2Zlcg==",
+    "symbol:native": "transfer",
+    "address-account": "AAAAEgAAAAAAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+    "address-account:native": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+    "address-contract": "AAAAEgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQ==",
+    "address-contract:native": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "vec-u32": "AAAAEAAAAAEAAAADAAAAAwAAAAEAAAADAAAAAgAAAAMAAAAD",
+    "vec-u32:native": "1,2,3",
+    "vec-address": "AAAAEAAAAAEAAAACAAAAEgAAAAAAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iwAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5h",
+    "vec-address:native": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57,CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "option-u64-some": "AAAABQAAAAAAAAAF",
+    "option-u64-some:native": "5",
+    "option-u64-none": "AAAAAQ==",
+    "option-u64-none:native": "null",
+    "map-symbol-u32-unsorted": "AAAAEQAAAAEAAAADAAAADwAAAANtaWQAAAAAAwAAAAMAAAAPAAAABHpldGEAAAADAAAAAQAAAA8AAAAFYWxwaGEAAAAAAAADAAAAAg==",
+    "map-symbol-u32-unsorted:native": "[object Object]",
+    "map-symbol-u32-sorted": "AAAAEQAAAAEAAAADAAAADwAAAANtaWQAAAAAAwAAAAMAAAAPAAAABHpldGEAAAADAAAAAQAAAA8AAAAFYWxwaGEAAAAAAAADAAAAAg==",
+    "map-symbol-u32-sorted:native": "[object Object]",
+    "struct-two-fields": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAAAPoAAAADwAAAAJ0bwAAAAAAEgAAAAAAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+    "struct-two-fields:native": "[object Object]",
+    "u32-trailing-garbage": "AAAAAwAAAHs=",
+    "u32-trailing-garbage:native": "123",
+    "u64-one-past-max": "AAAABQAAAAAAAAAA",
+    "u64-one-past-max:native": "0",
+    "i64-one-past-max": "AAAABoAAAAAAAAAA",
+    "i64-one-past-max:native": "-9223372036854775808",
+    "u32-hex": "AAAAAwAAAAA=",
+    "u32-hex:native": "0"
+  },
+  "schemas": {
+    "CA43HQ2QAJOAUL7YS27LZMXGROKNXWEJP4QEOB4VXCNAPOMVDPOWGIFH": {
+      "name": "Soroban Contract CA43HQ2Q...",
+      "specEntryCount": 55,
+      "specEntriesSha256": "ed7ed0dac9126d908cb9d0ac4119f47bd2302fe16d57fa654d177f0b55f717b6",
+      "functions": [
+        {
+          "id": "version_",
+          "name": "version",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Tuple<U32, U32, U32>"
+            }
+          ]
+        },
+        {
+          "id": "get_score_Address_Address",
+          "name": "get_score",
+          "inputs": [
+            {
+              "name": "base",
+              "type": "Address"
+            },
+            {
+              "name": "quote",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<U32, Error>"
+            }
+          ]
+        },
+        {
+          "id": "set_score_Address_Address_Address_U32",
+          "name": "set_score",
+          "inputs": [
+            {
+              "name": "operator",
+              "type": "Address"
+            },
+            {
+              "name": "base",
+              "type": "Address"
+            },
+            {
+              "name": "quote",
+              "type": "Address"
+            },
+            {
+              "name": "score",
+              "type": "U32"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_status_Address_Address",
+          "name": "get_status",
+          "inputs": [
+            {
+              "name": "base",
+              "type": "Address"
+            },
+            {
+              "name": "quote",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Status, Error>"
+            }
+          ]
+        },
+        {
+          "id": "set_scores_Address_Vec<Tuple<Address, Address, U32>>",
+          "name": "set_scores",
+          "inputs": [
+            {
+              "name": "operator",
+              "type": "Address"
+            },
+            {
+              "name": "scores",
+              "type": "Vec<Tuple<Address, Address, U32>>"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "__constructor_Address_Option<Parameters>_Option<GovernanceParameters>_Option<GovernanceParametersConstraints>",
+          "name": "__constructor",
+          "inputs": [
+            {
+              "name": "admin",
+              "type": "Address"
+            },
+            {
+              "name": "parameters",
+              "type": "Option<Parameters>"
+            },
+            {
+              "name": "governance_parameters",
+              "type": "Option<GovernanceParameters>"
+            },
+            {
+              "name": "governance_constraints",
+              "type": "Option<GovernanceParametersConstraints>"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "cancel_upgrade_",
+          "name": "cancel_upgrade",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_parameters_",
+          "name": "get_parameters",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Parameters"
+            }
+          ]
+        },
+        {
+          "id": "set_score_from_Address_Address_Address_U32",
+          "name": "set_score_from",
+          "inputs": [
+            {
+              "name": "operator",
+              "type": "Address"
+            },
+            {
+              "name": "base",
+              "type": "Address"
+            },
+            {
+              "name": "quote",
+              "type": "Address"
+            },
+            {
+              "name": "score",
+              "type": "U32"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "execute_upgrade_",
+          "name": "execute_upgrade",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_upgrade_BytesN<32>",
+          "name": "schedule_upgrade",
+          "inputs": [
+            {
+              "name": "new_wasm_hash",
+              "type": "BytesN<32>"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_scheduled_admin_",
+          "name": "get_scheduled_admin",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Option<Address>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_quorum_U32",
+          "name": "schedule_set_quorum",
+          "inputs": [
+            {
+              "name": "quorum",
+              "type": "U32"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "cancel_admin_transfer_",
+          "name": "cancel_admin_transfer",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "cancel_set_parameters_",
+          "name": "cancel_set_parameters",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_governance_params_",
+          "name": "get_governance_params",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "GovernanceParameters"
+            }
+          ]
+        },
+        {
+          "id": "get_scheduled_upgrade_",
+          "name": "get_scheduled_upgrade",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Option<BytesN<32>>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_add_operator_Address",
+          "name": "schedule_add_operator",
+          "inputs": [
+            {
+              "name": "operator",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "execute_admin_transfer_",
+          "name": "execute_admin_transfer",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "execute_set_parameters_",
+          "name": "execute_set_parameters",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_operators_Map<Address, Void>",
+          "name": "schedule_set_operators",
+          "inputs": [
+            {
+              "name": "operators",
+              "type": "Map<Address, Void>"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_admin_transfer_Address",
+          "name": "schedule_admin_transfer",
+          "inputs": [
+            {
+              "name": "new_admin",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_parameters_Parameters",
+          "name": "schedule_set_parameters",
+          "inputs": [
+            {
+              "name": "parameters",
+              "type": "Parameters",
+              "components": [
+                {
+                  "name": "max_deviation",
+                  "type": "U32"
+                },
+                {
+                  "name": "max_staleness",
+                  "type": "U64"
+                },
+                {
+                  "name": "operators",
+                  "type": "Map<Address, Void>"
+                },
+                {
+                  "name": "quorum",
+                  "type": "U32"
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_scheduled_parameters_",
+          "name": "get_scheduled_parameters",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Option<Parameters>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_remove_operator_Address",
+          "name": "schedule_remove_operator",
+          "inputs": [
+            {
+              "name": "operator",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_governance_constraints_",
+          "name": "get_governance_constraints",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "GovernanceParametersConstraints"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_max_deviation_U32",
+          "name": "schedule_set_max_deviation",
+          "inputs": [
+            {
+              "name": "max_deviation",
+              "type": "U32"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_max_staleness_U64",
+          "name": "schedule_set_max_staleness",
+          "inputs": [
+            {
+              "name": "max_staleness",
+              "type": "U64"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "cancel_set_governance_params_",
+          "name": "cancel_set_governance_params",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "execute_set_governance_params_",
+          "name": "execute_set_governance_params",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "schedule_set_governance_params_GovernanceParameters",
+          "name": "schedule_set_governance_params",
+          "inputs": [
+            {
+              "name": "parameters",
+              "type": "GovernanceParameters",
+              "components": [
+                {
+                  "name": "execution_window_seconds",
+                  "type": "U64"
+                },
+                {
+                  "name": "timelock_delay_seconds",
+                  "type": "U64"
+                }
+              ]
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Result<Void, Error>"
+            }
+          ]
+        },
+        {
+          "id": "get_scheduled_governance_params_",
+          "name": "get_scheduled_governance_params",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Option<GovernanceParameters>"
+            }
+          ]
+        }
+      ]
+    },
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": {
+      "name": "Stellar Asset Contract CDLZFC3S...",
+      "specEntryCount": 24,
+      "specEntriesSha256": "dba7518108c775b3eebf4ce5fa478190e8f5a123fa7ba4e88d2a0808692e75e6",
+      "functions": [
+        {
+          "id": "allowance_Address_Address",
+          "name": "allowance",
+          "inputs": [
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "spender",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "I128"
+            }
+          ]
+        },
+        {
+          "id": "authorized_Address",
+          "name": "authorized",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Bool"
+            }
+          ]
+        },
+        {
+          "id": "approve_Address_Address_I128_U32",
+          "name": "approve",
+          "inputs": [
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "spender",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            },
+            {
+              "name": "expiration_ledger",
+              "type": "U32"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "balance_Address",
+          "name": "balance",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "Address"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "I128"
+            }
+          ]
+        },
+        {
+          "id": "burn_Address_I128",
+          "name": "burn",
+          "inputs": [
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "burn_from_Address_Address_I128",
+          "name": "burn_from",
+          "inputs": [
+            {
+              "name": "spender",
+              "type": "Address"
+            },
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "clawback_Address_I128",
+          "name": "clawback",
+          "inputs": [
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "decimals_",
+          "name": "decimals",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "U32"
+            }
+          ]
+        },
+        {
+          "id": "mint_Address_I128",
+          "name": "mint",
+          "inputs": [
+            {
+              "name": "to",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "name_",
+          "name": "name",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "ScString"
+            }
+          ]
+        },
+        {
+          "id": "set_admin_Address",
+          "name": "set_admin",
+          "inputs": [
+            {
+              "name": "new_admin",
+              "type": "Address"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "admin_",
+          "name": "admin",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "Address"
+            }
+          ]
+        },
+        {
+          "id": "set_authorized_Address_Bool",
+          "name": "set_authorized",
+          "inputs": [
+            {
+              "name": "id",
+              "type": "Address"
+            },
+            {
+              "name": "authorize",
+              "type": "Bool"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "symbol_",
+          "name": "symbol",
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "result_0",
+              "type": "ScString"
+            }
+          ]
+        },
+        {
+          "id": "transfer_Address_Address_I128",
+          "name": "transfer",
+          "inputs": [
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "to",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        },
+        {
+          "id": "transfer_from_Address_Address_Address_I128",
+          "name": "transfer_from",
+          "inputs": [
+            {
+              "name": "spender",
+              "type": "Address"
+            },
+            {
+              "name": "from",
+              "type": "Address"
+            },
+            {
+              "name": "to",
+              "type": "Address"
+            },
+            {
+              "name": "amount",
+              "type": "I128"
+            }
+          ],
+          "outputs": []
+        }
+      ]
+    }
+  },
+  "packageJson": {
+    "exportsKeys": [
+      ".",
+      "./metadata",
+      "./networks",
+      "./dist/config.js",
+      "./vite-config",
+      "./addressing",
+      "./explorer",
+      "./network-catalog",
+      "./ui-labels",
+      "./contract-loading",
+      "./schema",
+      "./type-mapping",
+      "./query",
+      "./execution",
+      "./wallet",
+      "./ui-kit",
+      "./relayer",
+      "./access-control",
+      "./declarative",
+      "./viewer",
+      "./transactor",
+      "./composer",
+      "./operator"
+    ],
+    "peerDependencies": {
+      "@openzeppelin/ui-components": "^3.9.0",
+      "@openzeppelin/ui-types": "^3.5.2",
+      "@openzeppelin/ui-utils": "^4.0.1",
+      "react": "^19.0.0",
+      "react-dom": "^19.0.0",
+      "react-hook-form": "^7.62.0"
+    },
+    "hasEngines": false
+  },
+  "entryFileSha256": {
+    "index": "7a8bd4d8719aa3aba7814ce2ffa0d181c0fa1a890c3ea70256fb32205010ce6f",
+    "metadata": "a5f74fd2c9b0c1dc3bcb588fab1f8a00e52d3008a7df95b04174892709b8c398",
+    "networks": "2f7b055afa33d7c4db8fe751596de0a420ca598cea2a6e1fc969a9e1843fb267",
+    "config": "11ab3dbcb035f5379a7fca5b9bbcd30139adadc3650bcbf745d6d923a8bf8374",
+    "vite-config": "2317415661ad335a3be0859e305255db01987d652679eb0bbf6f0728083107b5",
+    "addressing": "358e8cf1150de6cb57bd8398b5a05c02de30daf89a213b9341987b966a5a096f",
+    "explorer": "4cc0a0ca3057b27007f29440cc7132c95d5b5c54e8cf6d9ae5493dd64ce74586",
+    "network-catalog": "66d9b2f7c1087759ca2e2732b7e65eec9e5779d70a6e8c3eea2abef896b8709f",
+    "ui-labels": "0bb279d052064b2a2f069c97bee985ec3b4947e87d3cd5dd9ab131a662fc23a2",
+    "contract-loading": "0e614d16c8d560e626720bfe73dc48e1ac8f779015d9a947c1d35276aa4a9b6c",
+    "schema": "cedab8f1a59e8969bb96c30dbd3f7a833c2451aa6566a7617eaab04d016b0c7f",
+    "type-mapping": "9b821564440612af183c197d3c4295966c556dabc157f7dcb0f3a7f1385cbf35",
+    "query": "03ee62c648667dc221bea8eb43f339e7d0c177eb4d4f14853060ede811fed034",
+    "execution": "62b9beabb0cc0856112dca7d5924536418ce2b443e6cbc88eb74de11903ea1ae",
+    "wallet": "943488929acad05982dba4fb32f4b0e27c667a9502de36656832e2544c16c926",
+    "ui-kit": "47195deda13157b447b4c7f051cebba87ee93d77c879a8266677b52fddafa51b",
+    "relayer": "c7e74e71b799e73b9dd47738d540a43fa26fdf99c604792e133d0829f143f6e4",
+    "access-control": "889004226c6c8cf55a580e85b03bd088d2f2758dcd916528097059805c9b93ab",
+    "declarative": "4845814e1f283c864f7f2ec8a3d2fd6f898540b3a8c91da887325b3a1ff76542",
+    "viewer": "fca55e45cdcf1829a049aa76a745668385f4212e25fa4c078760b6474f2ade45",
+    "transactor": "2d2860723469c45f62a1ceef6c432e13b0e1a220c9d6bd476e32a9ef56f9dee7",
+    "composer": "135966d7f6a31d0ec89575b86f62515e8cf5dbb8a2e4942c0754e4e7521020bb",
+    "operator": "fb1866a0fe0b65c1be08770431af5ea91d2635ef756b67b6d7054887b511a7ab"
+  }
+}
