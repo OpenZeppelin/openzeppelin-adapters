@@ -77,30 +77,34 @@ function resolveStellarSdkAliasTarget(cjsEntry: string): string {
 const STELLAR_SDK_ALIAS_TARGET = resolveStellarSdkAliasTarget(STELLAR_SDK_CJS_ENTRY);
 
 /**
- * Returns the Vite configuration required for Stellar adapter compatibility
+ * Returns the Vite configuration required for Stellar adapter compatibility.
+ *
+ * The fragment carries three things, and an app needs all of them:
+ * - `resolve.alias`: points `@stellar/stellar-sdk` at the adapter's own SDK copy, so the
+ *   adapter never runs on an older SDK installed at the app root.
+ * - `resolve.dedupe`: one instance of the SDK and of the wallets kit.
+ * - `optimizeDeps.include`: pre-bundling of the CommonJS dependencies during dev.
+ *
+ * Most apps should not call this directly. `@openzeppelin/adapters-vite` loads and merges
+ * the fragments of every adapter an app uses.
  *
  * @returns Vite configuration object to be merged with your main vite.config
  *
  * @example
  * ```typescript
  * // vite.config.ts
+ * import react from '@vitejs/plugin-react';
+ * import { defineConfig, mergeConfig } from 'vite';
+ *
  * import { getStellarViteConfig } from '@openzeppelin/adapter-stellar/vite-config';
  *
- * export default defineConfig(({ mode }) => {
- *   const stellarConfig = getStellarViteConfig();
- *
- *   return {
- *     plugins: [
- *       react(),
- *       ...stellarConfig.plugins,
- *     ],
- *     resolve: {
- *       dedupe: [
- *         ...stellarConfig.resolve.dedupe,
- *       ],
- *     },
- *   };
- * });
+ * // mergeConfig keeps the alias, dedupe and optimizeDeps entries of the fragment.
+ * export default mergeConfig(
+ *   getStellarViteConfig(),
+ *   defineConfig({
+ *     plugins: [react()],
+ *   })
+ * );
  * ```
  */
 export function getStellarViteConfig(): UserConfig {
