@@ -48,5 +48,12 @@ export const ecosystemDefinition: EcosystemExport = {
 export type { StellarContractArtifacts } from './types/artifacts';
 export { isStellarContractArtifacts } from './types/artifacts';
 
+// Typed outcomes of a submitted wallet transaction (failed on chain, not confirmed in time)
+export {
+  StellarTransactionConfirmationTimeoutError,
+  StellarTransactionFailedError,
+} from './transaction/errors';
+export type { StellarTransactionOutcomeErrorCode } from './transaction/errors';
+
 // Individual network exports
 export { stellarPublic, stellarTestnet } from './networks';

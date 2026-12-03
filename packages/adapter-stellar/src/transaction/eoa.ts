@@ -15,13 +15,32 @@ import type {
 import { logger, userRpcConfigService } from '@openzeppelin/ui-utils';
 
 import { CALLER_PLACEHOLDER } from '../access-control/actions';
-import { StellarArgumentEncodingError } from '../errors';
+import { describeError, StellarArgumentEncodingError } from '../errors';
 import { argsToScVals } from '../transform/input-parser';
 import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/connection';
+import {
+  StellarTransactionConfirmationTimeoutError,
+  StellarTransactionFailedError,
+} from './errors';
 import { ExecutionStrategy } from './execution-strategy';
 import type { StellarTransactionData } from './formatter';
 
 const SYSTEM_LOG_TAG = 'EoaExecutionStrategy';
+
+/** The transaction's time bound, counted from when it is built. */
+const TX_TIMEOUT_SECONDS = 30;
+const CONFIRMATION_POLL_INTERVAL_MS = 1_000;
+/**
+ * Wait budget from submission. Submission comes after building, so this outlasts the
+ * time bound plus about two ledgers: by then the network refuses the transaction as too
+ * late, and a timeout nearly always means it will not land. Moves with TX_TIMEOUT_SECONDS.
+ */
+const CONFIRMATION_WAIT_MS = (TX_TIMEOUT_SECONDS + 10) * 1_000;
+const UNKNOWN_RESULT_CODE = 'unknown';
+/** What a status read resolves to when it did not answer within the remaining budget. */
+const READ_TIMED_OUT = Symbol('status read timed out');
+
+type StatusCallback = (status: TxStatus, details: TransactionStatusUpdate) => void;
 
 /**
  * Get Soroban RPC Server instance with proper configuration
@@ -40,6 +59,168 @@ function getSorobanRpcServer(networkConfig: StellarNetworkConfig): StellarRpc.Se
   return new StellarRpc.Server(rpcUrl, {
     allowHttp,
   });
+}
+
+/**
+ * Polls `getTransaction` once a second until a definitive read or the deadline
+ * (CONFIRMATION_WAIT_MS from now). Makes no other network call and never re-sends (INV-9).
+ *
+ * - SUCCESS → returns. This is the only way to return (INV-1).
+ * - FAILED → throws StellarTransactionFailedError (INV-6).
+ * - NOT_FOUND, an unknown or missing status, a read that throws → keeps waiting (INV-4, INV-10).
+ * - Deadline → throws StellarTransactionConfirmationTimeoutError (INV-7), with the last
+ *   read's failure as `cause` when that read threw (INV-8).
+ *
+ * Each read is raced against the remaining budget, so a hanging read cannot extend the
+ * wait (INV-15).
+ */
+async function waitForConfirmation(rpcServer: StellarRpc.Server, txHash: string): Promise<void> {
+  const startedAt = Date.now();
+  const deadline = startedAt + CONFIRMATION_WAIT_MS;
+  // INV-8: the failure of the most recent read; cleared whenever a read answers.
+  let lastReadFailure: { error: unknown } | undefined;
+  let attempt = 0;
+
+  for (;;) {
+    // INV-15: reads are sequential and at least one interval apart; the last sleep is cut
+    // to the deadline so the wait ends on time.
+    await sleep(Math.min(CONFIRMATION_POLL_INTERVAL_MS, Math.max(0, deadline - Date.now())));
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break; // INV-15: no read starts after the deadline.
+    attempt += 1;
+
+    let response: StellarRpc.Api.GetTransactionResponse | typeof READ_TIMED_OUT;
+    let status: unknown;
+    try {
+      response = await raceAgainstBudget(rpcServer.getTransaction(txHash), remainingMs);
+      // A malformed or undefined response has no status and counts as "no answer yet".
+      status = response === READ_TIMED_OUT ? undefined : response?.status;
+    } catch (readError) {
+      // INV-10: a failed read never ends the wait on its own.
+      lastReadFailure = { error: readError };
+      logSafely(() =>
+        logger.warn(
+          SYSTEM_LOG_TAG,
+          `Status read ${attempt} for ${txHash} failed: ${describeError(readError)}`
+        )
+      );
+      continue;
+    }
+
+    if (response === READ_TIMED_OUT) {
+      // The read neither answered nor threw before the deadline, which has now passed.
+      // There is no failure to report as `cause`.
+      lastReadFailure = undefined;
+      logSafely(() =>
+        logger.warn(SYSTEM_LOG_TAG, `Status read ${attempt} for ${txHash} did not answer in time`)
+      );
+      break;
+    }
+
+    lastReadFailure = undefined;
+
+    // INV-7: a definitive read is handled before the deadline is checked again, so a held
+    // answer is never discarded for the clock.
+    if (status === StellarRpc.Api.GetTransactionStatus.SUCCESS) {
+      logSafely(() => logger.info(SYSTEM_LOG_TAG, `Transaction confirmed: ${txHash}`));
+      return;
+    }
+    if (status === StellarRpc.Api.GetTransactionStatus.FAILED) {
+      throw buildFailedError(txHash, response);
+    }
+    // NOT_FOUND or an unrecognised status: keep waiting.
+  }
+
+  throw new StellarTransactionConfirmationTimeoutError(
+    txHash,
+    Date.now() - startedAt,
+    lastReadFailure?.error
+  );
+}
+
+/**
+ * Resolves with the read's result, or with READ_TIMED_OUT once `budgetMs` has passed.
+ * Clears its own timer either way, so nothing is left pending when the wait ends (INV-15).
+ * A read that loses the race and rejects later is already handled by `Promise.race`.
+ */
+async function raceAgainstBudget<T>(
+  read: Promise<T>,
+  budgetMs: number
+): Promise<T | typeof READ_TIMED_OUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<typeof READ_TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => resolve(READ_TIMED_OUT), budgetMs);
+  });
+  try {
+    return await Promise.race([read, budget]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Builds the failure error from a FAILED response. Never throws: each XDR read that fails
+ * degrades one field and never changes the error class (INV-6). SDK lines read XDR unions
+ * differently, so a decode surprise must not turn a failure into anything else.
+ */
+function buildFailedError(
+  txHash: string,
+  response: StellarRpc.Api.GetTransactionResponse
+): StellarTransactionFailedError {
+  const failed = response as Partial<StellarRpc.Api.GetFailedTransactionResponse>;
+  const resultCode = readOrUndefined(() => failed.resultXdr?.result().switch().name);
+  const resultXdr = readOrUndefined(() => failed.resultXdr?.toXDR('base64'));
+  const ledger = readOrUndefined(() => failed.ledger);
+
+  return new StellarTransactionFailedError(
+    txHash,
+    typeof resultCode === 'string' && resultCode.length > 0 ? resultCode : UNKNOWN_RESULT_CODE,
+    typeof ledger === 'number' ? ledger : undefined,
+    typeof resultXdr === 'string' ? resultXdr : undefined
+  );
+}
+
+/** Runs a read that may throw on unexpected data; a throw becomes `undefined`. */
+function readOrUndefined<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined; // The caller substitutes the field's fallback.
+  }
+}
+
+/**
+ * Delivers a terminal status after submission. A consumer callback that throws is logged
+ * and dropped: the outcome was decided by the chain and stays as it is (INV-13).
+ */
+function deliverTerminalStatus(
+  onStatusChange: StatusCallback,
+  status: 'success' | 'error',
+  details: TransactionStatusUpdate
+): void {
+  try {
+    onStatusChange(status, details);
+  } catch (callbackError) {
+    logSafely(() =>
+      logger.error(
+        SYSTEM_LOG_TAG,
+        `Status callback threw while reporting "${status}"; the outcome is unchanged: ${describeError(callbackError)}`
+      )
+    );
+  }
+}
+
+/** Logging after submission must never change the outcome (INV-4). */
+function logSafely(log: () => void): void {
+  try {
+    log();
+  } catch {
+    // Deliberately dropped: there is nowhere left to report a failing logger.
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -107,8 +288,7 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
 
       transactionBuilder.addOperation(contract.call(txData.functionName, ...scValArgs));
 
-      // Set timeout (default 30 seconds)
-      transactionBuilder.setTimeout(30);
+      transactionBuilder.setTimeout(TX_TIMEOUT_SECONDS);
 
       let transaction = transactionBuilder.build();
 
@@ -164,47 +344,37 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
       }
 
       const txHash = sendResult.hash;
-      logger.info(SYSTEM_LOG_TAG, `Transaction submitted successfully: ${txHash}`);
+      // From here the transaction is on its way: every log and status call is guarded so
+      // that only the chain's answer decides how this call ends (INV-4, INV-13).
+      logSafely(() => logger.info(SYSTEM_LOG_TAG, `Transaction submitted successfully: ${txHash}`));
 
-      // Status remains 'pendingConfirmation' during confirmation wait
+      // Status remains 'pendingConfirmation' during the wait (INV-12).
 
       // --- Step 7: Wait for Confirmation --- //
-      try {
-        let txResponse;
-        const MAX_ATTEMPTS = 10;
-        let attempts = 0;
+      // Returns only after a SUCCESS read; throws one of the two outcome errors otherwise.
+      await waitForConfirmation(rpcServer, txHash);
 
-        while (attempts++ < MAX_ATTEMPTS && txResponse?.status !== 'SUCCESS') {
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-          txResponse = await rpcServer.getTransaction(txHash);
-
-          switch (txResponse.status) {
-            case 'FAILED':
-              throw new Error(`Transaction failed: ${JSON.stringify(txResponse.resultXdr)}`);
-            case 'NOT_FOUND':
-              continue;
-            case 'SUCCESS':
-              break;
-            default:
-            // Continue waiting
-          }
-        }
-
-        if (attempts >= MAX_ATTEMPTS || txResponse?.status !== 'SUCCESS') {
-          logger.warn(SYSTEM_LOG_TAG, `Transaction confirmation timeout for ${txHash}`);
-          // Don't throw error, just return the hash - transaction might still succeed
-        }
-      } catch (confirmError) {
-        // Log the error but don't fail the transaction - it was already submitted
-        logger.error(SYSTEM_LOG_TAG, 'Error waiting for confirmation:', confirmError);
-      }
-
-      onStatusChange('success', {
-        txHash,
-      });
+      // INV-1, INV-2: the only success emission, reached only after a SUCCESS read.
+      deliverTerminalStatus(onStatusChange, 'success', { txHash });
 
       return { txHash };
     } catch (error) {
+      // INV-5: the two outcome errors reach the caller unwrapped and carry the hash into
+      // the error status (INV-12). Everything else keeps the 7.0.0 wrapping below (INV-18).
+      if (
+        error instanceof StellarTransactionFailedError ||
+        error instanceof StellarTransactionConfirmationTimeoutError
+      ) {
+        logSafely(() =>
+          logger.error(SYSTEM_LOG_TAG, error.message, { code: error.code, txHash: error.txHash })
+        );
+        deliverTerminalStatus(onStatusChange, 'error', {
+          txHash: error.txHash,
+          message: error.message,
+        });
+        throw error;
+      }
+
       const errorMessage = `Failed to execute Stellar EOA transaction: ${(error as Error).message}`;
       // An argument encoding error was already logged where it was created; log each
       // failure once.
