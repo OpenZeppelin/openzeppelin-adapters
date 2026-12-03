@@ -348,6 +348,7 @@ The pinned spec is the protocol 30 SAC interface. Compared with adapter 6.x:
 
 - The function `trust` is new.
 - The fourth input of `approve` is `live_until_ledger` (it was `expiration_ledger`).
+- The `to` input of `transfer` is a muxed address (`muxed_address`): it takes `G…` and `C…` addresses as before, and also `M…` muxed account addresses.
 - The event `TransferMuxed` is gone; `TransferWithAmountOnly`, `TransferWithMuxedString`, `TransferWithMuxedBytes`, `MintWithAmountOnly`, `MintWithMuxedString` and `MintWithMuxedBytes` are new.
 
 A detected SAC loads only from this spec. If detection or the spec load fails, the load fails with a typed error; it never falls back to the Stellar SDK's generic client, which would serve the SDK's embedded, older SAC interface without an error.

@@ -112,6 +112,8 @@ The adapter now loads the Stellar Asset Contract spec from commit
 - The event `TransferMuxed` is gone. `TransferWithAmountOnly`, `TransferWithMuxedString`,
   `TransferWithMuxedBytes`, `MintWithAmountOnly`, `MintWithMuxedString` and `MintWithMuxedBytes`
   are new.
+- The `to` input of `transfer` is a muxed address (`muxed_address`). It takes `G…` and `C…`
+  addresses as before, and also `M…` muxed account addresses.
 - `admin`, `set_admin` and the other functions are unchanged.
 
 The spec stays pinned to a commit, never a branch. The encoder's WASM still comes from `unpkg.com`,
