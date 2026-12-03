@@ -6,7 +6,7 @@ const SYSTEM_LOG_TAG = 'PrimitiveParser';
 
 /**
  * Parses primitive Stellar/Soroban types from form inputs.
- * Handles: Bool, Bytes, Address, ScString, ScSymbol, and numeric types (U32, U64, U128, U256, I32, I64, I128, I256).
+ * Handles: Bool, Bytes, Address, MuxedAddress, ScString, ScSymbol, and numeric types (U32, U64, U128, U256, I32, I64, I128, I256).
  *
  * @param value - The input value from the form
  * @param parameterType - The Stellar parameter type
@@ -49,8 +49,10 @@ export function parsePrimitive(value: unknown, parameterType: string): unknown {
         }
         throw new Error(`DataUrl parameter must be a string, got ${typeof value}`);
 
-      // Address: validate format
+      // Address and MuxedAddress: validate format. A `muxed_address` input takes what the SDK's
+      // own `Spec` takes for it (G…, C… and M… through `Address.fromString`) and encodes the same way.
       case 'Address':
+      case 'MuxedAddress':
         if (typeof value === 'string') {
           try {
             Address.fromString(value); // Validate format
@@ -115,6 +117,7 @@ export function isPrimitiveType(parameterType: string): boolean {
     parameterType === 'Bytes' ||
     parameterType === 'DataUrl' ||
     parameterType === 'Address' ||
+    parameterType === 'MuxedAddress' ||
     parameterType === 'ScString' ||
     parameterType === 'ScSymbol' ||
     /^BytesN<\d+>$/.test(parameterType) ||

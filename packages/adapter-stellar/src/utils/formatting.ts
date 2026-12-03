@@ -114,7 +114,11 @@ export function convertStellarTypeToScValType(stellarType: string): StellarScVal
   }
 
   switch (stellarType) {
+    // A `muxed_address` input takes the same values as `address` and encodes to the same ScVal,
+    // as in the SDK's own `Spec`. Without this case the hint would be "muxedaddress", which
+    // `nativeToScVal` rejects (SAC `transfer` takes `to: muxed_address` from protocol 30).
     case 'Address':
+    case 'MuxedAddress':
       return 'address';
     case 'U32':
       return 'u32';
