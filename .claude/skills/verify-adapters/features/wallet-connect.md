@@ -18,9 +18,11 @@ connect UI and connector discovery.
 
 ## Driving it with drive.sh
 
-Status: **UNPROVEN**. The journey has never run to a pass. The dialog texts below come
-from the adapters' and UI Builder's source, not from a run; expect to adjust the journey on
-its first run.
+Status: **proven (20261203-160900)**: `wallet-connect-dialog` passed all six steps. EVM
+dialog: `Select a wallet provider to connect with this application.` with `Safe`. Stellar
+dialog: the same sentence, then `Albedo`, `Freighter`, `Rabet`, `xBull`, `LOBSTR`,
+`Hana Wallet`, `HOT Wallet`, `Klever Wallet` (`facts.evmDialog`, `facts.stellarDialog`).
+`connect-account` stays unproven (no wallet in headless).
 
 Preconditions:
 

@@ -9,28 +9,47 @@ SCRIPTS_DIR="$SKILL_DIR/scripts"
 ADAPTERS_ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
 
 WORK_DIR="${VERIFY_WORK_DIR:-$ADAPTERS_ROOT/.verify-work}"
-CONSUMER_DIR="$WORK_DIR/ui-builder"
-BUILDER_APP_DIR="$CONSUMER_DIR/apps/builder"
 DRIVER_DIR="$WORK_DIR/driver"
-RUN_DIR="$WORK_DIR/run"
 EVIDENCE_ROOT="$WORK_DIR/evidence"
-INSTALL_STAMP="$WORK_DIR/install-stamp.json"
 
-# Own port, away from Vite's default 5173 so a developer's UI Builder is never hit.
-VERIFY_PORT="${VERIFY_PORT:-5179}"
+log() { printf '[verify-adapters] %s\n' "$*" >&2; }
+die() { printf '[verify-adapters] ERROR: %s\n' "$*" >&2; exit 1; }
+
+# Consumer app the scripts verify through: `ui-builder` (default) or `role-manager`.
+# Each consumer has its own clone, port, run state and install stamp, so both can be
+# launched at once. A local source path is cloned with `git clone --local` (fast,
+# offline, read-only for the source).
+export VERIFY_CONSUMER="${VERIFY_CONSUMER:-ui-builder}"
+case "$VERIFY_CONSUMER" in
+  ui-builder)
+    CONSUMER_SOURCE="${UI_BUILDER_SOURCE:-https://github.com/OpenZeppelin/ui-builder.git}"
+    CONSUMER_REF="${UI_BUILDER_REF:-main}"
+    CONSUMER_APP_SUBDIR="apps/builder"
+    # Own port, away from Vite's default 5173 so a developer's UI Builder is never hit.
+    DEFAULT_PORT=5179
+    RUN_DIR="$WORK_DIR/run"
+    INSTALL_STAMP="$WORK_DIR/install-stamp.json"
+    ;;
+  role-manager)
+    CONSUMER_SOURCE="${ROLE_MANAGER_SOURCE:-https://github.com/OpenZeppelin/role-manager.git}"
+    CONSUMER_REF="${ROLE_MANAGER_REF:-main}"
+    CONSUMER_APP_SUBDIR="apps/role-manager"
+    DEFAULT_PORT=5181
+    RUN_DIR="$WORK_DIR/run-role-manager"
+    INSTALL_STAMP="$WORK_DIR/install-stamp-role-manager.json"
+    ;;
+  *) die "unknown VERIFY_CONSUMER '$VERIFY_CONSUMER' (ui-builder or role-manager)" ;;
+esac
+CONSUMER_DIR="$WORK_DIR/$VERIFY_CONSUMER"
+APP_DIR="$CONSUMER_DIR/$CONSUMER_APP_SUBDIR"
+
+VERIFY_PORT="${VERIFY_PORT:-$DEFAULT_PORT}"
 APP_URL="http://127.0.0.1:$VERIFY_PORT"
-
-# Consumer source. A local path is cloned with `git clone --local` (fast, offline).
-UI_BUILDER_SOURCE="${UI_BUILDER_SOURCE:-https://github.com/OpenZeppelin/ui-builder.git}"
-UI_BUILDER_REF="${UI_BUILDER_REF:-main}"
 
 PLAYWRIGHT_VERSION="1.65.1"
 # Hard limit for each install step (adapter build + consumer install, Playwright, Chromium).
 INSTALL_TIMEOUT="${VERIFY_INSTALL_TIMEOUT:-1800}"
 export PLAYWRIGHT_BROWSERS_PATH="$WORK_DIR/browsers"
-
-log() { printf '[verify-adapters] %s\n' "$*" >&2; }
-die() { printf '[verify-adapters] ERROR: %s\n' "$*" >&2; exit 1; }
 
 # Machine-wide heavy-run queue (one heavy job at a time, waits for low load). Found via
 # VERIFY_HEAVY_RUN or `.maestri/tools/heavy-run.sh` in an ancestor of this checkout.
@@ -49,7 +68,7 @@ HEAVY_RUN="$(find_heavy_run)"
 # Usage: heavy "<what>" <command...>
 heavy() {
   local label="$1"; shift
-  if [[ -n "$HEAVY_RUN" ]]; then "$HEAVY_RUN" --label "Adapters: verify-adapters $label" "$@"
+  if [[ -n "$HEAVY_RUN" ]]; then "$HEAVY_RUN" --label "Adapters: verify-adapters ($VERIFY_CONSUMER) $label" "$@"
   else "$@"; fi
 }
 
@@ -74,7 +93,7 @@ heavy_with_timeout() {
   heavy "$label" bash "$SCRIPTS_DIR/run-with-timeout.sh" "$seconds" "$@"
 }
 
-# Current run id (set by launch.sh). Evidence for the run goes to $EVIDENCE_ROOT/<id>.
+# Current run id of this consumer (set by launch.sh). Evidence for the run goes to $EVIDENCE_ROOT/<id>.
 current_run_id() { cat "$RUN_DIR/run-id" 2>/dev/null || true; }
 
 # True while any process of the group is alive (the leader may exit before its children).

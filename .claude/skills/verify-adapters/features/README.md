@@ -1,13 +1,14 @@
-# Adapters verification map (via UI Builder)
+# Adapters verification map (via UI Builder and Role Manager)
 
 This directory is the maintained source for verifying what users get from the adapters
-through UI Builder. Read the index, then use the matching feature file as the recipe.
+through UI Builder, and through Role Manager for access control. Read the index, then use the matching feature file as the recipe.
 Each feature names the adapter code it exercises so a change can be mapped to a journey.
 
 ## Baseline preconditions
 
 - `bash scripts/launch.sh` finished with `ready: http://127.0.0.1:5179` and `bash scripts/doctor.sh`
   reports `doctor: healthy` (adapters packed from this checkout, versions match, not stale).
+  For Role Manager journeys, the same with `VERIFY_CONSUMER=role-manager` (port `5181`).
 - `evm-contract-form` and `export-evm-rainbowkit` fall back to a pasted ABI when the
   address load fails, so they run without external hosts (the address load then stays
   unproven). The others need the browser to reach public testnet services: Sourcify (+ Sepolia RPC) for EVM, Stellar
@@ -24,7 +25,9 @@ Each feature names the adapter code it exercises so a change can be mapped to a 
 - The wizard moves on by itself after picking a network (to Load Contract) and after
   picking a function (to Customize). `Next` exists only on Load Contract and Customize.
 - Shared actions live in `scripts/journeys/_builder.mjs`; fixtures (network names,
-  contract addresses) are in its `FIXTURES`.
+  contract addresses) are in its `FIXTURES`, valid Stellar `G…`/`M…` input values in
+  `STELLAR_ADDRESSES`. Role Manager journeys are named `role-manager-*` and need
+  `VERIFY_CONSUMER=role-manager`.
 
 ## Proof and skip reporting
 
@@ -65,38 +68,34 @@ Update a status whenever a run changes it.
   (Sourcify fetch, 16 functions), `evm-functions`, `evm-form-preview`. `evm-load-abi`:
   **proven (20261202-050803)**, on the pasted-ABI fallback path.
 - [Stellar contract form](./stellar-contract-form.md): load a Stellar Testnet contract by
-  id, pick a function, preview its form. **known-failing** at step `load-contract` (run
-  20261202-065845): adapter-stellar cannot encode the current upstream Stellar Asset
-  Contract spec (see the feature's Gotchas). Function list and preview: **UNPROVEN**.
+  id, pick a function, preview its form. Three journeys, one per release-gate contract:
+  `stellar-contract-form` (asset contract `CDLZ…CYSC`: `trust`, `approve` with
+  `live_until_ledger`, `transfer` with a muxed `to`), `stellar-contract-form-wasm`
+  (`CA43…GIFH`) and `stellar-contract-form-large-enum` (`CAVZ…FCKYP`, 66-case enum).
+  **known-failing** at step `load-contract` (run 20261203-160900): Chromium could not reach
+  Soroban RPC (firewall, see Gotchas). The same run found the adapter served SDK 14.6.1 in
+  UI Builder (feature Gotchas). Function lists and previews: **UNPROVEN**.
 - [Export app](./export-app.md): export a zip whose wallet config file the adapter
-  generates. `export-evm-rainbowkit`: **known-failing** at step `select-rainbowkit` (run
+  generates, and (Stellar) whose `package.json` carries the adapter's Stellar dependency
+  ranges. `export-evm-rainbowkit`: **known-failing** at step `select-rainbowkit` (run
   20261202-044610, pre-existing UI Builder crash, see the feature's Gotchas).
-  `export-stellar-wallets-kit`: **UNPROVEN**; it loads the same asset contract, so it
-  is expected to stop at the same Stellar load failure.
+  `export-stellar-wallets-kit`: **known-failing** at step `load-contract` (run
+  20261203-160900, same firewall failure); never run to a pass.
 - [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and
-  Stellar. **UNPROVEN**.
-
-## Gotchas
-
-- **Chromium blocked by a local firewall.** On the machine this skill was built on, an
-  application firewall (LuLu) held Chrome/Chromium's outbound connections while its
-  allow prompts were unanswered. curl and Node `fetch` reached the same hosts in ~0.2 s.
-  Chromium navigations to Sourcify, Soroban RPC and Etherscan timed out or answered
-  after 10-40 s, and Chromium flags made no difference. In the app this showed as
-  `RPC Provider Unavailable / Connection timeout after 5000ms`, a 56 s wait for the
-  network list, and `Contract Loading Error` with `signal is aborted without reason`
-  (the adapter-evm-core Sourcify fetch has a 4 s limit). Once the prompts were allowed,
-  the address load worked (run `20261202-065333`). If online journeys fail this way while
-  curl works, look for a pending firewall prompt for Chromium (the Playwright binaries in
-  `.verify-work/browsers/`) before blaming an adapter or the service. Report it as an
-  environment failure with `console.log`, and do not raise adapter timeouts to make it pass.
-- The RPC/explorer health banners after picking Sepolia (`RPC Provider Unavailable`,
-  `Block Explorer Unavailable: API key is required...`) do not block the wizard; pasted
-  ABIs load without them.
+  Stellar. **proven (20261203-160900)** for `connect-dialog-evm` and
+  `connect-dialog-stellar` (`wallet-connect-dialog`: the Stellar dialog lists Albedo,
+  Freighter, Rabet, xBull, LOBSTR, Hana, HOT and Klever). `connect-account`: no journey
+  (needs a wallet).
+- [Role Manager access control (Stellar)](./role-manager-access-control.md): add a Stellar
+  access-control contract to Role Manager, read owner, admin and roles, open an `Assign`
+  dialog up to signing. Consumer `role-manager`. **UNPROVEN** past step
+  `select-stellar-testnet` (run 20261203-162318): the add stopped at `Failed to load
+contract schema` for the same firewall reason.
 
 ## Not covered by UI Builder
 
 - Access control reads/writes (`capabilities/access-control.ts`) are not surfaced in UI
-  Builder; Role Manager is their consumer. Verify them there or via unit/integration tests.
+  Builder; Role Manager is their consumer (journey above). Writes need a wallet and are
+  not driven; adapter-stellar's `test:integration` covers the indexer side.
 - Midnight, Polkadot and Solana appear in step 1 (Solana hidden by default) but have no
   journey yet.

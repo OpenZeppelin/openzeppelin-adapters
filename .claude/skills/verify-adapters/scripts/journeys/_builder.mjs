@@ -54,6 +54,30 @@ export const FIXTURES = {
     address: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
     addressLabel: 'Contract ID',
   },
+  stellarWasm: {
+    ecosystem: /^Stellar/,
+    network: 'Stellar Testnet',
+    // Wasm contract (55 spec entries) on testnet: the regular contract-client load path.
+    address: 'CA43HQ2QAJOAUL7YS27LZMXGROKNXWEJP4QEOB4VXCNAPOMVDPOWGIFH',
+    addressLabel: 'Contract ID',
+  },
+  stellarLargeEnum: {
+    ecosystem: /^Stellar/,
+    network: 'Stellar Testnet',
+    // Wasm contract whose spec has a 66-case error enum (87 entries). The SDK before 16
+    // rejected it with `XDR Read Error: saw 66 length VarArray, max allowed is 50`.
+    address: 'CAVZBJSSENTMZJW3K2PR66FTBPJTZBPRGO3PDFOVJYMHITFHTPKFCKYP',
+    addressLabel: 'Contract ID',
+  },
+};
+
+/**
+ * Valid Stellar account addresses for typing into address fields. The `M…` address is the
+ * `G…` one muxed with id 42, derived with the SDK (`MuxedAccount`); neither needs to exist.
+ */
+export const STELLAR_ADDRESSES = {
+  account: 'GADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOZPI',
+  muxedAccount: 'MADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOAAAAAAAAAAAFKY6G',
 };
 
 /** Opens the app and waits for the first wizard step with networks listed. */
@@ -90,7 +114,9 @@ export async function selectNetwork(page, expect, fixture) {
 }
 
 const LOADED = /(loaded|processed) successfully with \d+ functions/;
-const LOAD_FAILED = /Contract Loading Error|Contract Definition Error|Too Many Failed Attempts/;
+/** Load error texts; journeys that must load assert these are absent. */
+export const LOAD_FAILED =
+  /Contract Loading Error|Contract Definition Error|Too Many Failed Attempts/;
 
 /** Waits for the adapter's load to settle; returns 'loaded' or 'failed'. */
 async function waitForLoadOutcome(page, expect, loadedText = LOADED) {
@@ -191,4 +217,94 @@ export async function exportApp(page, expect, download) {
     timeout: 30_000,
   });
   return download(() => page.getByRole('button', { name: 'Export', exact: true }).click());
+}
+
+/**
+ * Compares a contract name (`live_until_ledger`) with how UI Builder displays it
+ * (`Live Until Ledger`, `Transfer`): case, spaces and underscores are ignored.
+ */
+export function sameName(a, b) {
+  const norm = (value) => String(value).toLowerCase().replace(/[\s_]/g, '');
+  return norm(a) === norm(b);
+}
+
+/** Names from `expected` that are missing from `shown` (compared with `sameName`). */
+export function missingNames(shown, expected) {
+  return expected.filter((name) => !shown.some((s) => sameName(s, name)));
+}
+
+/** From Customize, goes back to Select Function through the step pill. */
+export async function backToFunctions(page, expect) {
+  await page
+    .getByLabel(/^Step 3:/)
+    .first()
+    .click();
+  await expect(page.getByPlaceholder('Filter functions...')).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * Loads a Stellar Testnet contract by id, checks its function list and renders one
+ * function's form; the steps behind the `stellar-contract-form` journeys.
+ *
+ * - `fixture`: a `FIXTURES` entry.
+ * - `expectFunctions`: contract function names that must be listed as writable.
+ * - `forms`: `{ functionName, expectFields, extra? }` per form to preview, in order.
+ *   `expectFields` are the contract's input names; `extra(ctx)` runs after the preview
+ *   with the journey context (for checks on the rendered fields).
+ *
+ * Facts: `loadSummary`, `writableFunctions`, `previewFieldLabels.<function>`.
+ * Sub-features: `stellar-load-id`, `stellar-functions`, `stellar-form-preview`.
+ */
+export async function runStellarContractForm(ctx, { fixture, expectFunctions, forms }) {
+  const { page, appUrl, step, fact, subFeature, expect } = ctx;
+  await step('open-builder', () => openBuilder(page, appUrl));
+  await step('select-stellar-testnet', () => selectNetwork(page, expect, fixture));
+  await step('load-contract', async () => {
+    const { summary } = await loadContract(page, expect, fixture);
+    fact('loadSummary', summary);
+    // A load can succeed while an earlier attempt's error is still on screen.
+    const errors = await page.getByText(LOAD_FAILED).count();
+    if (errors > 0) throw new Error(`contract loaded but ${errors} load error banner(s) shown`);
+    subFeature('stellar-load-id', 'pass', summary);
+  });
+  await step('list-functions', async () => {
+    await continueToFunctions(page, expect);
+    const shown = await listWritableFunctions(page);
+    fact('writableFunctions', shown);
+    const missing = missingNames(shown, expectFunctions);
+    if (missing.length > 0) throw new Error(`writable functions missing: ${missing.join(', ')}`);
+    subFeature('stellar-functions', 'pass', `${shown.length} writable functions listed`);
+  });
+  const labelsByFunction = {};
+  for (const [index, form] of forms.entries()) {
+    const slug = form.functionName.toLowerCase();
+    if (index > 0) await step(`back-to-functions-${slug}`, () => backToFunctions(page, expect));
+    await step(`select-${slug}`, () =>
+      selectFunction(page, expect, displayName(form.functionName))
+    );
+    await step(`preview-${slug}`, async () => {
+      const labels = await previewForm(page, expect);
+      labelsByFunction[form.functionName] = labels;
+      fact('previewFieldLabels', labelsByFunction);
+      const missing = missingNames(labels, form.expectFields);
+      if (missing.length > 0) {
+        throw new Error(`${form.functionName} form lacks fields: ${missing.join(', ')}`);
+      }
+    });
+    if (form.extra) await form.extra(ctx);
+  }
+  subFeature(
+    'stellar-form-preview',
+    'pass',
+    `${forms.length} form(s) rendered with expected fields`
+  );
+}
+
+/** UI Builder's display name for a contract function: `set_score` -> `Set Score`. */
+export function displayName(functionName) {
+  return functionName
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join(' ');
 }

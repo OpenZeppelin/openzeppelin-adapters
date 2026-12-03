@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launch UI Builder against THIS checkout's adapters and wait until it is usable.
+# Launch the consumer app ($VERIFY_CONSUMER: ui-builder by default, or role-manager)
+# against THIS checkout's adapters and wait until it is usable.
 #
 #   1. setup.sh (consumer clone + Playwright driver, idempotent)
 #   2. prepare-consumer.mjs: clone-only scaffolding (ui-* peer pins, tarball build approvals)
@@ -10,7 +11,11 @@
 #
 # Usage: launch.sh [--reuse-install]
 #   --reuse-install  skip steps 2-3 when the last install used the same adapter build
-#                    inputs and the same consumer commit, and its manifest is present
+#                    inputs, the same consumer commit and the same SDK pin mode, and its
+#                    manifest is present
+# Env: VERIFY_STELLAR_SDK_PIN=keep|adapter (default keep): leave the consumer's own
+#      @stellar/stellar-sdk pin, or move it to adapter-stellar's range (clone only; see
+#      prepare-consumer.mjs). The mode is in launch/consumer-scaffolding.json and the stamp.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -28,22 +33,26 @@ run_id="$(date +%Y%m%d-%H%M%S)"
 launch_evidence="$EVIDENCE_ROOT/$run_id/launch"
 mkdir -p "$RUN_DIR" "$launch_evidence"
 echo "$run_id" >"$RUN_DIR/run-id"
-log "run id $run_id, evidence in $EVIDENCE_ROOT/$run_id"
+log "$VERIFY_CONSUMER run id $run_id, evidence in $EVIDENCE_ROOT/$run_id"
 
 fingerprint="$(adapters_fingerprint)"
 consumer_head="$(git -C "$CONSUMER_DIR" rev-parse HEAD)"
+export VERIFY_STELLAR_SDK_PIN="${VERIFY_STELLAR_SDK_PIN:-keep}"
+log "consumer Stellar SDK pin mode: $VERIFY_STELLAR_SDK_PIN"
 
 # The last install is reusable when it was built from the same adapter inputs into the
 # same consumer commit, and oz-ui-dev's manifest of packed packages is still there.
 install_reusable() {
   [[ -f "$CONSUMER_DIR/.packed-packages/local-dev/adapters.json" ]] || return 1
   node -e '
-    const [stamp, fingerprint, consumerHead] = process.argv.slice(1);
+    const [stamp, fingerprint, consumerHead, sdkPinMode] = process.argv.slice(1);
     try {
       const s = require(stamp);
-      process.exit(s.fingerprint === fingerprint && s.consumerHead === consumerHead ? 0 : 1);
+      const same = s.fingerprint === fingerprint && s.consumerHead === consumerHead &&
+        (s.sdkPinMode ?? "keep") === sdkPinMode;
+      process.exit(same ? 0 : 1);
     } catch { process.exit(1); }
-  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head"
+  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head" "$VERIFY_STELLAR_SDK_PIN"
 }
 
 if $reuse_install && install_reusable; then
@@ -62,17 +71,20 @@ else
   # installRunId names the run whose launch/install.log produced this install.
   node -e '
     const fs = require("fs");
-    const [stamp, fingerprint, consumerHead, installRunId, installLog] = process.argv.slice(1);
-    const record = { fingerprint, consumerHead, installRunId, installLog, installedAt: new Date().toISOString() };
+    const [stamp, fingerprint, consumerHead, sdkPinMode, installRunId, installLog] = process.argv.slice(1);
+    const record = { fingerprint, consumerHead, sdkPinMode, installRunId, installLog, installedAt: new Date().toISOString() };
     fs.writeFileSync(stamp, JSON.stringify(record, null, 2) + "\n");
-  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head" "$run_id" "$launch_evidence/install.log"
+  ' "$INSTALL_STAMP" "$fingerprint" "$consumer_head" "$VERIFY_STELLAR_SDK_PIN" "$run_id" "$launch_evidence/install.log"
 fi
 cp "$INSTALL_STAMP" "$launch_evidence/install-stamp.json"
 git -C "$CONSUMER_DIR" diff >"$launch_evidence/consumer-scaffolding.diff"
 
 log "starting Vite on $APP_URL"
 set -m # background job gets its own process group, so cleanup can stop the whole tree
-(cd "$BUILDER_APP_DIR" && exec nohup pnpm exec vite --host 127.0.0.1 --port "$VERIFY_PORT" --strictPort) \
+# The app's own vite binary, not `pnpm exec`: a consumer that pins another pnpm version
+# (`packageManager`) makes pnpm re-execute itself, and the server then left the process
+# group recorded below (seen with Role Manager on pnpm 11.29.0).
+(cd "$APP_DIR" && exec nohup ./node_modules/.bin/vite --host 127.0.0.1 --port "$VERIFY_PORT" --strictPort) \
   >"$RUN_DIR/app.log" 2>&1 &
 app_pgid=$!
 set +m
@@ -96,7 +108,7 @@ done
 curl -fsS -o /dev/null "$APP_URL/" || die "Vite did not answer on $APP_URL within 120s"
 
 # HTTP 200 only means Vite is up; the first page load also pre-bundles every adapter.
-log "waiting for the builder UI to render (first load pre-bundles dependencies)"
+log "waiting for the $VERIFY_CONSUMER UI to render (first load pre-bundles dependencies)"
 # Readiness probe, not a test: runs outside the heavy-run queue, with a time limit.
 with_timeout 600 env VERIFY_PORT="$VERIFY_PORT" node "$SCRIPTS_DIR/drive.mjs" smoke --out "$launch_evidence" ||
   die "app did not become usable within 10 min; see $launch_evidence"

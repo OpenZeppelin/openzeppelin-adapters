@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Stop what launch.sh started and remove run state. Evidence is never removed.
 #
-# Stops only the process group recorded in .verify-work/run/app.pgid (never by name),
-# copies the dev server log into the run's evidence, then deletes .verify-work/run.
+# Acts on one consumer ($VERIFY_CONSUMER, default ui-builder). Stops only the process
+# group recorded in its run directory (.verify-work/run/ for UI Builder,
+# .verify-work/run-role-manager/ for Role Manager; never by name), copies the dev server
+# log into the run's evidence, then deletes that run directory.
 #
 # Usage: cleanup.sh [--purge]
-#   --purge  also delete the consumer clone, Playwright driver and browsers
+#   --purge  also delete this consumer's clone, the Playwright driver and browsers
 #            (keeps .verify-work/evidence/)
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"

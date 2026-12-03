@@ -11,6 +11,7 @@ and each adapter's UI kit capability (`capabilities/ui-kit.ts`).
 - `export-zip` downloads `<function>-form.zip` from the `Export` button.
 - `export-rainbowkit-config` writes `src/config/wallet/rainbowkit.config.ts` for EVM + `RainbowKit`.
 - `export-stellar-kit-config` writes `src/config/wallet/stellar-wallets-kit.config.ts` for Stellar + `Stellar Wallets Kit`.
+- `export-stellar-dependencies` the exported `package.json` lists `@stellar/stellar-sdk`, `@stellar/stellar-xdr-json`, `@stellar/stellar-base` and `@creit.tech/stellar-wallets-kit` at exactly the ranges adapter-stellar's own `package.json` declares (adapter-stellar `src/config.ts`).
 - `export-custom-kit` (the `... Custom` kits) writes no wallet config file.
 
 ## How to get to it (user POV)
@@ -26,8 +27,9 @@ Preconditions:
 
 - **EVM + RainbowKit (works offline; known-failing, see Gotchas).** Run `bash scripts/drive.sh export-evm-rainbowkit`. Steps: `Sepolia` → type the address and wait for that load to settle → if it failed (no network), paste the fallback ABI into the textbox `Contract ABI (Optional)` and wait for `processed successfully with 2 functions` → `Next` → first writable function (`Transfer` from the fallback ABI; name in `facts.exportedFunction`) → tab `UI Kit` → item `RainbowKit` (editor pre-filled with the adapter's default config, `My RainbowKit App`) → `Next` → `Export`.
 - **EVM proof.** `downloads/<function>-form.zip` exists; step `inspect-zip` reads `src/config/wallet/rainbowkit.config.ts` from it and requires `appName: "My RainbowKit App"`, `projectId: 'WALLETCONNECT_REMOVED'` and `injectedWallet, safeWallet`. The file content is in `result.json` `facts.rainbowkitConfig`.
-- **Stellar + Stellar Wallets Kit (UNPROVEN: never run to a pass).** Run `bash scripts/drive.sh export-stellar-wallets-kit`. Steps: native asset contract → `Transfer` → `UI Kit` → `Stellar Wallets Kit` → `Next` → `Export`.
+- **Stellar + Stellar Wallets Kit (UNPROVEN: never run to a pass).** Run `bash scripts/drive.sh export-stellar-wallets-kit`. Steps: native asset contract → `Transfer` → `UI Kit` → `Stellar Wallets Kit` → `Next` → `Export`. Run `20261203-160900` (006 SF-3 Code Draft) stopped at `load-contract`, the same firewall failure as the Stellar contract form journeys.
 - **Stellar proof.** Step `inspect-zip` reads `src/config/wallet/stellar-wallets-kit.config.ts` and requires `appName: "My Stellar App"` and `buttonText: "Connect Wallet"` (JSON-quoted values). Content in `facts.stellarWalletsKitConfig`.
+- **Stellar dependency proof.** Step `inspect-dependencies` reads the app's root `package.json` from the zip (the shortest `package.json` path) and compares the four Stellar dependencies with `packages/adapter-stellar/package.json` of this checkout. Any missing or different range fails the step. `facts.stellarDependencies` holds both sides per package; `facts.exportedAdapterStellar` records the adapter version UI Builder wrote, for information (UI Builder picks it, not the adapter).
 
 ## Gotchas
 

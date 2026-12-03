@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Drive the running UI Builder through one journey and capture evidence.
+ * Drive the running consumer app (UI Builder, or Role Manager with
+ * VERIFY_CONSUMER=role-manager) through one journey and capture evidence.
  *
  * Usage: drive.mjs <journey> [--out <dir>] [--headed]
  *   journey  `smoke` or a file name in ./journeys (without .mjs), e.g. `evm-contract-form`
  *   --out    evidence directory (default: .verify-work/evidence/<run-id>/<journey>)
  *   --headed show the browser window
- * Env: VERIFY_PORT (5179), VERIFY_CHROMIUM_ARGS (extra Chromium flags, space-separated)
+ * Env: VERIFY_CONSUMER (ui-builder), VERIFY_PORT (5179; drive.sh sets the consumer's
+ * port), VERIFY_CHROMIUM_ARGS (extra Chromium flags, space-separated)
  *
  * Every journey runs in a fresh browser context (empty localStorage/IndexedDB), so
  * saved contract UIs from earlier runs never leak in. Each `step` captures a screenshot
@@ -30,6 +32,9 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const adaptersRoot = path.resolve(scriptsDir, '../../../..');
 const workDir = process.env.VERIFY_WORK_DIR ?? path.join(adaptersRoot, '.verify-work');
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= path.join(workDir, 'browsers');
+const consumer = process.env.VERIFY_CONSUMER ?? 'ui-builder';
+/** Run state per consumer; the same layout as lib.sh. */
+const runDir = path.join(workDir, consumer === 'ui-builder' ? 'run' : `run-${consumer}`);
 
 const require = createRequire(path.join(workDir, 'driver', 'package.json'));
 const { chromium, expect } = loadPlaywright();
@@ -58,7 +63,7 @@ function parseArgs(argv) {
 
 function readRunId() {
   try {
-    return fs.readFileSync(path.join(workDir, 'run', 'run-id'), 'utf8').trim();
+    return fs.readFileSync(path.join(runDir, 'run-id'), 'utf8').trim();
   } catch {
     return 'adhoc';
   }
@@ -92,11 +97,29 @@ export async function waitForBuilderReady(page) {
   await waitForNetworkList(page);
 }
 
+/**
+ * Waits until Role Manager is usable: its sidebar navigation and contract selector are
+ * shown and the network list has loaded (the selector stops saying "Loading networks...").
+ */
+export async function waitForRoleManagerReady(page) {
+  await expect(page.getByRole('button', { name: 'Select Contract' }).first()).toBeVisible({
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await expect(page.getByText('Loading networks...')).toHaveCount(0, {
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+}
+
+/** Readiness check per consumer, used by the `smoke` journey (launch's probe). */
+const READY_CHECKS = { 'ui-builder': waitForBuilderReady, 'role-manager': waitForRoleManagerReady };
+
 const builtinJourneys = {
   async smoke({ page, appUrl, step }) {
+    const waitForReady = READY_CHECKS[consumer];
+    if (!waitForReady) throw new Error(`no readiness check for consumer ${consumer}`);
     await step('app-ready', async () => {
       await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: NAVIGATION_TIMEOUT_MS });
-      await waitForBuilderReady(page);
+      await waitForReady(page);
     });
   },
 };
@@ -143,6 +166,7 @@ async function main() {
 
   const result = {
     journey: args.journey,
+    consumer,
     runId,
     appUrl,
     startedAt: new Date().toISOString(),
