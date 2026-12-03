@@ -55,6 +55,51 @@ function getSharedAliasEntries(
   };
 }
 
+const SHARED_ALIAS_SOURCE = '@openzeppelin/adapters-vite';
+
+/**
+ * Adds a fragment's `resolve.alias` entries to the merged alias map. An adapter's alias is
+ * part of its build contract (Stellar's keeps the adapter on its own SDK copy when the app
+ * root pins another version), so it is never dropped or silently replaced: the array form
+ * is refused, since it cannot be carried in the merged record, and two sources that map the
+ * same module to different targets are an error.
+ */
+function appendAliasEntries(
+  target: Record<string, string>,
+  sources: Map<string, string>,
+  alias: NonNullable<AdapterViteConfigFragment['resolve']>['alias'],
+  source: string
+) {
+  if (!alias) {
+    return;
+  }
+
+  if (Array.isArray(alias)) {
+    throw new Error(
+      `${source} declares resolve.alias as an array. ` +
+        'Adapter Vite fragments must use the object form ({ [module]: target }).'
+    );
+  }
+
+  for (const [find, replacement] of Object.entries(alias)) {
+    // `sources` tracks which keys are taken; it has no inherited keys, unlike `target`.
+    const existingSource = sources.get(find);
+    if (existingSource === undefined) {
+      target[find] = replacement;
+      sources.set(find, source);
+      continue;
+    }
+
+    const existing = target[find];
+    if (existing !== replacement) {
+      throw new Error(
+        `Conflicting resolve.alias for "${find}": ${existingSource} maps it to ` +
+          `"${existing}", ${source} maps it to "${replacement}".`
+      );
+    }
+  }
+}
+
 function appendNoExternalValues(
   target: Array<string | RegExp>,
   seenStrings: Set<string>,
@@ -91,7 +136,9 @@ export async function loadOpenZeppelinAdapterViteConfig(
   options: LoadOpenZeppelinAdapterViteConfigOptions
 ): Promise<OpenZeppelinAdapterViteConfig> {
   const ecosystems = normalizeEcosystems(options.ecosystems);
-  const alias = getSharedAliasEntries(ecosystems);
+  const alias: Record<string, string> = {};
+  const aliasSources = new Map<string, string>();
+  appendAliasEntries(alias, aliasSources, getSharedAliasEntries(ecosystems), SHARED_ALIAS_SOURCE);
   const plugins: PluginOption[] = [];
   const dedupe = new Set<string>();
   const optimizeDepsInclude = new Set<string>();
@@ -122,6 +169,7 @@ export async function loadOpenZeppelinAdapterViteConfig(
     }
 
     appendPlugins(plugins, fragment.plugins);
+    appendAliasEntries(alias, aliasSources, fragment.resolve?.alias, entry.packageName);
     appendStringValues(dedupe, fragment.resolve?.dedupe);
     appendStringValues(optimizeDepsInclude, fragment.optimizeDeps?.include);
     appendStringValues(optimizeDepsExclude, fragment.optimizeDeps?.exclude);
