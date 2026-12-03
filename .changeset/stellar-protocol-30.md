@@ -27,8 +27,10 @@ major release because of what it requires from the app around it.
 3. **Keep `@creit.tech/stellar-wallets-kit` on 1.9.x.** The adapter now requires `^1.9.5`. Kit 2.x
    is not supported.
 4. **Update `@openzeppelin/adapters-vite`** to the major published together with this release
-   (16.0.0), if you use it. Its peer range on this adapter moves to the 7.x line. Nothing changes
-   in how you call it.
+   (16.0.0), if you use it. Its peer range on this adapter moves to the 7.x line, and it is the
+   first version that passes this adapter's `@stellar/stellar-sdk` alias on to your app. Earlier
+   versions drop the alias, so with an older SDK pinned at your app root the adapter would run on
+   that SDK in the browser. Nothing changes in how you call it.
 5. **Re-test what the sections below describe:** inputs that pass numbers as strings, code that
    reads contract loading errors, wallet signing, including hardware wallets, and saved UI Builder
    forms for the `approve` function of a Stellar Asset Contract.
@@ -127,7 +129,8 @@ is logged once, with the URL that failed on the error's `cause`; the separate
 `getStellarViteConfig()` returns the same shape. Its `@stellar/stellar-sdk` alias now points at
 the SDK's ES module entry inside the adapter's own SDK copy, with the CommonJS entry as the
 fallback. The alias is what keeps the adapter on SDK 16 in the browser when the app root still
-has an older SDK. Keep using the fragment, directly or through `@openzeppelin/adapters-vite`.
+has an older SDK. Keep using the fragment, directly or through `@openzeppelin/adapters-vite`
+16.0.0 or later; earlier versions of `adapters-vite` drop the alias.
 
 **Not supported**
 

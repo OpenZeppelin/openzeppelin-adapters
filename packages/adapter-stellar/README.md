@@ -33,7 +33,7 @@ No import or call changes. What changes is around the adapter:
 1. Run on Node.js 22 or later.
 2. If your app declares `@stellar/stellar-sdk` itself, raise it to `^16.4.1` or remove it.
 3. Keep `@creit.tech/stellar-wallets-kit` on 1.9.x. Kit 2.x is not supported.
-4. If you use `@openzeppelin/adapters-vite`, update it to the major released together with adapter 7.0.0.
+4. If you use `@openzeppelin/adapters-vite`, update it to 16.0.0, the major released together with adapter 7.0.0. Earlier versions drop the adapter's `@stellar/stellar-sdk` alias (see [Vite configuration](#vite-configuration) below).
 5. Re-test inputs that pass numbers as strings, any code that reads contract loading errors (the `NO_WASM:` message prefix is gone; read `code`, below), and wallet signing.
 6. Re-test saved forms for the `approve` function of a Stellar Asset Contract. They store the input `expiration_ledger`; the protocol 30 interface names it `live_until_ledger` (see [Stellar Asset Contract (SAC) Support](#stellar-asset-contract-sac-support)).
 
