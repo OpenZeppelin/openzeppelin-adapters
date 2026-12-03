@@ -18,6 +18,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -209,11 +210,53 @@ describe('INV-26: @stellar/stellar-base is not in a browser bundle', () => {
   }, 120_000);
 });
 
+/**
+ * Why the dist/ tests cannot run, or undefined when they can. They read the published
+ * build, so they need `pnpm build` first (CI builds before testing). A build older than
+ * any source file would test yesterday's code, so that fails too.
+ */
+function distProblem(dist: string): string | undefined {
+  const required = ['index.mjs', 'index.d.mts', 'vite-config.cjs', 'vite-config.mjs'];
+  const missing = required.filter((file) => !existsSync(path.join(dist, file)));
+  if (missing.length > 0) {
+    return `dist/ is missing ${missing.join(', ')}.`;
+  }
+  const builtAt = Math.min(...required.map((file) => statSync(path.join(dist, file)).mtimeMs));
+  const newer = sourceFiles(path.join(PKG_DIR, 'src')).filter(
+    (file) => statSync(file).mtimeMs > builtAt
+  );
+  if (newer.length > 0) {
+    const shown = newer.slice(0, 3).map((file) => path.relative(PKG_DIR, file));
+    return `dist/ is older than ${newer.length} source file(s), e.g. ${shown.join(', ')}.`;
+  }
+  return undefined;
+}
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(full);
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : [];
+  });
+}
+
 describe('INV-8 / INV-1: the published build', () => {
   const dist = path.join(PKG_DIR, 'dist');
 
+  // Fail fast with the fix in the message instead of a wall of assertion errors. Each test
+  // calls it, so a missing or stale build shows as failed tests, never as skipped ones.
+  // CI runs `pnpm build` before `pnpm test`, so these always run there.
+  function requireFreshDist(): void {
+    const problem = distProblem(dist);
+    if (problem) {
+      throw new Error(
+        `${problem} Run \`pnpm build\` in packages/adapter-stellar first, then rerun the tests.`
+      );
+    }
+  }
+
   it('INV-8: dist/vite-config.mjs and .cjs alias the same file as the source', async () => {
-    expect(existsSync(path.join(dist, 'vite-config.cjs')), 'run `pnpm build` first').toBe(true);
+    requireFreshDist();
     const cjs: { getStellarViteConfig: typeof getStellarViteConfig } = require(
       path.join(dist, 'vite-config.cjs')
     );
@@ -230,7 +273,7 @@ describe('INV-8 / INV-1: the published build', () => {
   });
 
   it('INV-1: no built type declaration names an SF-1 internal', () => {
-    expect(existsSync(path.join(dist, 'index.d.mts')), 'run `pnpm build` first').toBe(true);
+    requireFreshDist();
     const declarations = readdirSync(dist)
       .filter((file) => /\.d\.(mts|cts)$/.test(file))
       .map((file) => path.join(dist, file));
