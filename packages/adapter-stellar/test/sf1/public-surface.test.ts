@@ -184,6 +184,28 @@ describe('007 SF-1 INV-26: SAC support adds no public symbol', () => {
     }
   });
 
+  // 007 SF-2 INV-27: the SAC transfer adds no public symbol either. Its one new exported
+  // function lives in the internal access-control barrel, which is not a package entry.
+  it('007 SF-2 INV-27: no SAC transfer internal is reachable from any entry point', () => {
+    const SF2_INTERNAL_NAMES = [
+      'assembleSetAdminAction',
+      'transferSacAdmin',
+      'assertNotSac',
+      'WalletExecutionConfig',
+      'SacUnsupportedOperation',
+      'SAC_MISSING_FEATURE_REASON',
+      'refused',
+      'describeValue',
+    ];
+    for (const [name, keys] of Object.entries(surface)) {
+      for (const internal of SF2_INTERNAL_NAMES) {
+        expect(keys, `${internal} exported from ${name}`).not.toContain(internal);
+      }
+    }
+    // No entry point is the internal barrel.
+    expect(Object.values(ENTRY_FILES)).not.toContain('access-control/index.ts');
+  });
+
   it('007 SF-1 INV-26 boundary: the access-control entry still exports createAccessControl and nothing SAC-specific', () => {
     expect(surface['access-control']).toContain('createAccessControl');
     expect(surface['access-control']).toEqual(baseline.surface['access-control']);

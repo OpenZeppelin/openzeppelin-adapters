@@ -105,6 +105,42 @@ describe('sac/spec-source pin', () => {
     expect(functions.map((fn) => fn.name().toString())).toContain('set_admin');
   });
 
+  // 007 SF-2 INV-3 (its scenario 12): the call the adapter assembles for a SAC admin transfer
+  // matches set_admin in the full pinned spec. Read through the pin, which the fixture map
+  // serves from stellar-asset-spec.4f08d14.json, so the check follows the pin when it moves.
+  // The previous pin is checked too: set_admin did not change between the two.
+  it.each([
+    ['the pinned spec (4f08d14)', undefined],
+    ['the previous pin (970befc)', { path: PREVIOUS_SHA }],
+  ])(
+    '007 SF-2 INV-3: in %s, set_admin takes exactly one address, and the assembled call agrees',
+    async (_label, source) => {
+      const { getSacSpecArtifacts } = await import('../../src/sac/spec-cache');
+      const { assembleSetAdminAction } = await import('../../src/access-control/actions');
+      const { specEntries } = await getSacSpecArtifacts(source);
+      const setAdmin = specEntries
+        .filter((entry) => entry.switch().name === 'scSpecEntryFunctionV0')
+        .map((entry) => entry.functionV0())
+        .filter((fn) => fn.name().toString() === 'set_admin');
+
+      expect(setAdmin).toHaveLength(1);
+      const inputs = setAdmin[0].inputs();
+      expect(inputs.map((input) => input.type().switch().name)).toEqual(['scSpecTypeAddress']);
+      expect(inputs.map((input) => input.name().toString())).toEqual(['new_admin']);
+      expect(setAdmin[0].outputs()).toEqual([]);
+
+      const call = assembleSetAdminAction('C-CONTRACT', 'G-NEW-ADMIN');
+      expect(call.functionName).toBe(setAdmin[0].name().toString());
+      expect(call.args).toHaveLength(inputs.length);
+      expect(call.argTypes).toEqual(['Address']);
+    }
+  );
+
+  it('007 SF-2 INV-3 boundary: both checked-in fixtures are full specs that define set_admin', () => {
+    expect(pinnedSpecJson).toContain('set_admin');
+    expect(previousSpecJson).toContain('set_admin');
+  });
+
   it('still encodes the previous pin, in the old spec shape', async () => {
     const { getSacSpecArtifacts } = await import('../../src/sac/spec-cache');
 

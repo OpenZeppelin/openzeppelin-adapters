@@ -25,6 +25,7 @@ import type {
   TxStatus,
 } from '@openzeppelin/ui-types';
 
+import { resolveStellarContractKind } from '../../src/access-control/sac';
 import { StellarAccessControlService } from '../../src/access-control/service';
 import { StellarArgumentEncodingError } from '../../src/errors';
 import { EoaExecutionStrategy } from '../../src/transaction/eoa';
@@ -90,6 +91,14 @@ vi.mock('@openzeppelin/ui-utils', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   logger: h.logger,
   userRpcConfigService: { getUserRpcConfig: h.getUserRpcConfig },
+}));
+
+// Since 007 SF-2 every access-control write first reads the contract's kind from the chain.
+// The contracts written to here are regular (Wasm) contracts; the lookup itself is covered in
+// test/access-control. Restored after vi.resetAllMocks() in beforeEach.
+vi.mock('../../src/access-control/sac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/access-control/sac')>()),
+  resolveStellarContractKind: vi.fn(),
 }));
 
 // ---------------------------------------------------------------------------------------------
@@ -331,6 +340,7 @@ beforeEach(() => {
   h.rpcLog.length = 0;
   prepared = undefined;
   h.connection.mockReturnValue({ isConnected: true, address: ACCOUNT_ADDRESS });
+  vi.mocked(resolveStellarContractKind).mockResolvedValue('other');
   h.getUserRpcConfig.mockReturnValue(undefined);
   h.inspectAuthEntry.mockImplementation((e: unknown) => h.actualInspectAuthEntry(e));
   h.getAccount.mockResolvedValue({ sequenceNumber: () => '100' });
