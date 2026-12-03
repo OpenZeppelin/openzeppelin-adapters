@@ -15,6 +15,7 @@ import type {
 import { logger, userRpcConfigService } from '@openzeppelin/ui-utils';
 
 import { CALLER_PLACEHOLDER } from '../access-control/actions';
+import { StellarArgumentEncodingError } from '../errors';
 import { argsToScVals } from '../transform/input-parser';
 import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/connection';
 import { ExecutionStrategy } from './execution-strategy';
@@ -205,7 +206,11 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
       return { txHash };
     } catch (error) {
       const errorMessage = `Failed to execute Stellar EOA transaction: ${(error as Error).message}`;
-      logger.error(SYSTEM_LOG_TAG, errorMessage, error);
+      // An argument encoding error was already logged where it was created; log each
+      // failure once.
+      if (!(error instanceof StellarArgumentEncodingError)) {
+        logger.error(SYSTEM_LOG_TAG, errorMessage, error);
+      }
 
       onStatusChange('error', {});
 
