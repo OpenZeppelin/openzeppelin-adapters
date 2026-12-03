@@ -50,6 +50,8 @@ interface SurfaceAddition {
   block: string;
 }
 
+// 007 SF-1 (SAC admin read) adds no export on purpose (its INV-26), so it has no entry here;
+// its internals are held off every entry point by the 007 SF-1 test at the end of this file.
 const SURFACE_ADDITIONS: SurfaceAddition[] = [
   {
     by: '007 stellar-sac-admin, SF-3 (typed wallet-path errors, 7.1.0)',
@@ -155,5 +157,35 @@ describe('INV-1: public surface is unchanged', () => {
   it('INV-1 boundary: the baseline covers all 23 entry points with real names', () => {
     expect(Object.keys(baseline.surface)).toHaveLength(23);
     expect(baseline.surface.index).toContain('ecosystemDefinition');
+  });
+});
+
+describe('007 SF-1 INV-26: SAC support adds no public symbol', () => {
+  // sac.ts and readSacAdmin are internal; createAccessControl is the public access-control API.
+  const SAC_INTERNAL_NAMES = [
+    'StellarContractKind',
+    'SacKind',
+    'SAC_TEXT',
+    'resolveStellarContractKind',
+    'buildSacCapabilities',
+    'getAdminAddressKind',
+    'sacAdminReadFailedMessage',
+    'contractKindUnavailableMessage',
+    'toErrorCause',
+    'readSacAdmin',
+    'StellarAccessControlService',
+  ];
+
+  it('007 SF-1 INV-26: no SAC internal is reachable from any entry point', () => {
+    for (const [name, keys] of Object.entries(surface)) {
+      for (const internal of SAC_INTERNAL_NAMES) {
+        expect(keys, `${internal} exported from ${name}`).not.toContain(internal);
+      }
+    }
+  });
+
+  it('007 SF-1 INV-26 boundary: the access-control entry still exports createAccessControl and nothing SAC-specific', () => {
+    expect(surface['access-control']).toContain('createAccessControl');
+    expect(surface['access-control']).toEqual(baseline.surface['access-control']);
   });
 });

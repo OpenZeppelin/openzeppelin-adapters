@@ -89,6 +89,22 @@ describe('sac/spec-source pin', () => {
     );
   });
 
+  // 007 SF-1 (rebase risk "the SAC spec"): the functions SAC admin support calls must be in
+  // whatever spec is pinned. admin() takes nothing and returns an address; SF-2 owns set_admin's
+  // argument check (its scenario 12).
+  it('pins a spec that has admin() -> address and set_admin', async () => {
+    const { getSacSpecArtifacts } = await import('../../src/sac/spec-cache');
+    const { specEntries } = await getSacSpecArtifacts();
+    const functions = specEntries
+      .filter((entry) => entry.switch().name === 'scSpecEntryFunctionV0')
+      .map((entry) => entry.functionV0());
+    const admin = functions.find((fn) => fn.name().toString() === 'admin');
+
+    expect(admin?.inputs()).toEqual([]);
+    expect(admin?.outputs().map((type) => type.switch().name)).toEqual(['scSpecTypeAddress']);
+    expect(functions.map((fn) => fn.name().toString())).toContain('set_admin');
+  });
+
   it('still encodes the previous pin, in the old spec shape', async () => {
     const { getSacSpecArtifacts } = await import('../../src/sac/spec-cache');
 
