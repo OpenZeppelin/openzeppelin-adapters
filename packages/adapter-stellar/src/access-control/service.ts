@@ -24,7 +24,11 @@ import type {
   TransactionStatusUpdate,
   TxStatus,
 } from '@openzeppelin/ui-types';
-import { ConfigurationInvalid, OperationFailed } from '@openzeppelin/ui-types';
+import {
+  ConfigurationInvalid,
+  OperationFailed,
+  UnsupportedContractFeatures,
+} from '@openzeppelin/ui-types';
 import { logger, validateSnapshot } from '@openzeppelin/ui-utils';
 
 import { StellarContractLoadError } from '../errors';
@@ -34,6 +38,7 @@ import {
   assembleAcceptOwnershipAction,
   assembleGrantRoleAction,
   assembleRevokeRoleAction,
+  assembleSetAdminAction,
   assembleTransferAdminRoleAction,
   assembleTransferOwnershipAction,
 } from './actions';
@@ -76,6 +81,55 @@ interface StellarAccessControlContext {
   discoveredRoleIds?: string[];
   /** Flag to prevent repeated discovery attempts when indexer is unavailable */
   roleDiscoveryAttempted?: boolean;
+}
+
+/**
+ * The wallet execution config, derived from the union so no extra ui-types name appears
+ * in the adapter's declarations.
+ */
+type WalletExecutionConfig = Extract<ExecutionConfig, { method: 'eoa' }>;
+
+/** The writes a Stellar Asset Contract does not have. */
+type SacUnsupportedOperation =
+  | 'grantRole'
+  | 'revokeRole'
+  | 'transferOwnership'
+  | 'acceptOwnership'
+  | 'acceptAdminTransfer';
+
+/** What a SAC lacks, by the feature name reported in `missingFeatures`. */
+const SAC_MISSING_FEATURE_REASON = {
+  AccessControl: 'it has no roles.',
+  Ownable: 'it has no owner.',
+  TwoStepAdmin: 'its admin transfer takes effect in one step and has nothing to accept.',
+} as const;
+
+/**
+ * Logs a write refused before anything was built, and hands the error back to be thrown.
+ * INV-22: one `warn`, and no line that says an operation is under way.
+ */
+function refused<E extends Error>(operation: string, contractAddress: string, error: E): E {
+  logger.warn(
+    `StellarAccessControlService.${operation}`,
+    `Refused for ${contractAddress}: ${error.message}`
+  );
+  return error;
+}
+
+/**
+ * Text for a caller-supplied value inside a message. Primitives print as written and
+ * anything else by its type, so building a refusal can never throw (INV-17) and never
+ * prints an object's contents (INV-25).
+ */
+function describeValue(value: unknown): string {
+  const type = typeof value;
+  const printable =
+    value === null ||
+    type === 'string' ||
+    type === 'number' ||
+    type === 'boolean' ||
+    type === 'undefined';
+  return printable ? String(value) : type;
 }
 
 /**
@@ -212,6 +266,74 @@ export class StellarAccessControlService implements AccessControlService {
 
     // INV-6: a SAC admin cannot be renounced and has no pending transfer.
     return { admin, state: 'active', adminAddressKind };
+  }
+
+  /**
+   * Rejects when the contract is a Stellar Asset Contract (issued or native).
+   * Called by the five writes a SAC does not have, after input validation and before
+   * anything else. Resolves for kind 'other'.
+   *
+   * @throws UnsupportedContractFeatures for a SAC; `missingFeatures` = [missingFeature]
+   * @throws OperationFailed when the kind lookup fails (from resolveKindStrict)
+   */
+  private async assertNotSac(
+    contractAddress: string,
+    operation: SacUnsupportedOperation,
+    missingFeature: keyof typeof SAC_MISSING_FEATURE_REASON
+  ): Promise<void> {
+    // INV-8: no write is built until the kind is known; a failed lookup rejects here.
+    const kind = await this.resolveKindStrict(contractAddress, operation);
+
+    // INV-10: default-deny. Anything but 'other' is refused, including a kind added later.
+    if (kind === 'other') return;
+
+    throw refused(
+      operation,
+      contractAddress,
+      new UnsupportedContractFeatures(
+        `${operation} is not available for a Stellar Asset Contract: ${SAC_MISSING_FEATURE_REASON[missingFeature]}`,
+        contractAddress,
+        [missingFeature]
+      )
+    );
+  }
+
+  /**
+   * Sends set_admin for an issued-asset SAC through the connected wallet.
+   * The only caller is transferAdminRole, after the kind and method checks (INV-18).
+   *
+   * Reads nothing: no current ledger, no current admin (INV-19). Does not catch: every
+   * error from the send reaches the caller as thrown (INV-14). Takes no expiration and no
+   * relayer API key; a one-step wallet send has no use for either (INV-4, INV-24).
+   */
+  private async transferSacAdmin(
+    contractAddress: string,
+    newAdmin: string,
+    executionConfig: WalletExecutionConfig,
+    onStatusChange?: (status: TxStatus, details: TransactionStatusUpdate) => void
+  ): Promise<OperationResult> {
+    logger.info(
+      'StellarAccessControlService.transferAdminRole',
+      `Transferring admin of Stellar Asset Contract ${contractAddress} to ${newAdmin} (one step, takes effect immediately)`
+    );
+
+    const txData = assembleSetAdminAction(contractAddress, newAdmin);
+
+    // INV-20: the caller's own config and callback, unmodified, and no fifth argument.
+    const result = await signAndBroadcastStellarTransaction(
+      txData,
+      executionConfig,
+      this.networkConfig,
+      onStatusChange
+    );
+
+    // INV-6: nothing that can reject sits between the confirmed send and the return.
+    logger.info(
+      'StellarAccessControlService.transferAdminRole',
+      `Admin transferred. TxHash: ${result.txHash}, new admin: ${newAdmin}`
+    );
+
+    return { id: result.txHash };
   }
 
   /**
@@ -716,6 +838,8 @@ export class StellarAccessControlService implements AccessControlService {
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result
    * @throws ConfigurationInvalid if addresses are invalid
+   * @throws UnsupportedContractFeatures if the contract is a Stellar Asset Contract (it has no roles)
+   * @throws OperationFailed if the contract type cannot be read from the chain (nothing was sent)
    */
   async grantRole(
     contractAddress: string,
@@ -728,6 +852,9 @@ export class StellarAccessControlService implements AccessControlService {
     // Validate addresses
     validateContractAddress(contractAddress);
     validateAccountAddress(account, 'account');
+
+    // INV-8, INV-10: a SAC has no roles; refused before anything is built.
+    await this.assertNotSac(contractAddress, 'grantRole', 'AccessControl');
 
     logger.info(
       'StellarAccessControlService.grantRole',
@@ -768,6 +895,8 @@ export class StellarAccessControlService implements AccessControlService {
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result
    * @throws ConfigurationInvalid if addresses are invalid
+   * @throws UnsupportedContractFeatures if the contract is a Stellar Asset Contract (it has no roles)
+   * @throws OperationFailed if the contract type cannot be read from the chain (nothing was sent)
    */
   async revokeRole(
     contractAddress: string,
@@ -780,6 +909,9 @@ export class StellarAccessControlService implements AccessControlService {
     // Validate addresses
     validateContractAddress(contractAddress);
     validateAccountAddress(account, 'account');
+
+    // INV-8, INV-10: a SAC has no roles; refused before anything is built.
+    await this.assertNotSac(contractAddress, 'revokeRole', 'AccessControl');
 
     logger.info(
       'StellarAccessControlService.revokeRole',
@@ -861,6 +993,8 @@ export class StellarAccessControlService implements AccessControlService {
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result with transaction ID
    * @throws ConfigurationInvalid if addresses are invalid or expiration is invalid
+   * @throws UnsupportedContractFeatures if the contract is a Stellar Asset Contract (it has no owner)
+   * @throws OperationFailed if the contract type cannot be read from the chain (nothing was sent)
    *
    * @example
    * ```typescript
@@ -889,6 +1023,9 @@ export class StellarAccessControlService implements AccessControlService {
     // newOwner can be either an account address (G...) or contract address (C...)
     validateContractAddress(contractAddress);
     validateAddress(newOwner, 'newOwner');
+
+    // INV-8, INV-10: a SAC has no owner; refused before the ledger read.
+    await this.assertNotSac(contractAddress, 'transferOwnership', 'Ownable');
 
     // T037: INFO logging for transfer initiation per NFR-004
     logger.info(
@@ -952,7 +1089,9 @@ export class StellarAccessControlService implements AccessControlService {
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result with transaction ID
    * @throws ConfigurationInvalid if contract address is invalid
-   * @throws OperationFailed if on-chain rejection (expired or unauthorized)
+   * @throws UnsupportedContractFeatures if the contract is a Stellar Asset Contract (it has no owner)
+   * @throws OperationFailed if on-chain rejection (expired or unauthorized), or if the
+   *         contract type cannot be read from the chain (nothing was sent)
    *
    * @example
    * ```typescript
@@ -972,6 +1111,9 @@ export class StellarAccessControlService implements AccessControlService {
   ): Promise<OperationResult> {
     // Validate contract address
     validateContractAddress(contractAddress);
+
+    // INV-8, INV-10: a SAC has no owner; refused before anything is built.
+    await this.assertNotSac(contractAddress, 'acceptOwnership', 'Ownable');
 
     // T047: INFO logging for acceptance operations per NFR-004
     logger.info(
@@ -1183,20 +1325,38 @@ export class StellarAccessControlService implements AccessControlService {
   }
 
   /**
-   * Initiates an admin role transfer using two-step transfer
+   * Transfers the admin of a contract.
    *
-   * Initiates a two-step admin transfer with an expiration ledger.
-   * The pending admin must call acceptAdminTransfer() before the expiration
-   * ledger to complete the transfer.
+   * - Stellar Asset Contract (issued asset): one step. Sends `set_admin(newAdmin)`, which
+   *   takes effect in that transaction and cannot be undone except by the new admin.
+   *   `expirationLedger` is ignored whatever its value. Wallet execution only.
+   * - OpenZeppelin two-step AccessControl: sends `transfer_admin_role(newAdmin, expirationLedger)`.
+   *   The expiration is required and must be greater than the current ledger; the pending
+   *   admin must call acceptAdminTransfer() before it to complete the transfer.
+   *
+   * Which of the two is sent is decided by the contract's on-chain executable type alone.
+   * With wallet execution, resolves with the transaction hash only after the chain
+   * confirmed the transaction.
    *
    * @param contractAddress The contract address
-   * @param newAdmin The new admin address (pending admin)
-   * @param expirationLedger The ledger sequence by which the transfer must be accepted
-   * @param executionConfig Execution configuration specifying method (eoa, relayer, etc.)
+   * @param newAdmin The new admin address: an account (G…) or a contract (C…)
+   * @param expirationLedger Two-step contracts: the ledger sequence by which the transfer
+   *        must be accepted. Ignored for a Stellar Asset Contract.
+   * @param executionConfig Execution configuration specifying method (eoa, relayer, etc.).
+   *        A Stellar Asset Contract accepts the wallet method ('eoa') only.
    * @param onStatusChange Optional callback for status updates
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result with transaction ID
-   * @throws ConfigurationInvalid if addresses are invalid or expiration is invalid
+   * @throws ConfigurationInvalid if an address is invalid; for a Stellar Asset Contract, if
+   *         the new admin is the contract itself or the execution method is not 'eoa'; for a
+   *         two-step contract, if the expiration is missing, not a whole number or not in
+   *         the future
+   * @throws UnsupportedContractFeatures if the contract is the native XLM asset contract
+   *         (it has no admin)
+   * @throws OperationFailed if the contract type cannot be read from the chain (nothing was sent)
+   * @throws Whatever the send path throws, unwrapped: for wallet execution
+   *         StellarTransactionFailedError, StellarTransactionConfirmationTimeoutError,
+   *         StellarTransactionAuthorizationRequiredError, or a pre-submission error
    *
    * @example
    * ```typescript
@@ -1211,12 +1371,18 @@ export class StellarAccessControlService implements AccessControlService {
    *   executionConfig
    * );
    * console.log('Admin transfer initiated, txHash:', result.id);
+   *
+   * // Stellar Asset Contract: one step, no expiration, wallet only
+   * await service.transferAdminRole(sacAddress, newAdminAddress, undefined, {
+   *   method: 'eoa',
+   *   allowAny: true,
+   * });
    * ```
    */
   async transferAdminRole(
     contractAddress: string,
     newAdmin: string,
-    expirationLedger: number,
+    expirationLedger: number | undefined,
     executionConfig: ExecutionConfig,
     onStatusChange?: (status: TxStatus, details: TransactionStatusUpdate) => void,
     runtimeApiKey?: string
@@ -1225,6 +1391,102 @@ export class StellarAccessControlService implements AccessControlService {
     // newAdmin can be either an account address (G...) or contract address (C...)
     validateContractAddress(contractAddress);
     validateAddress(newAdmin, 'newAdmin');
+
+    // INV-8: no transfer is built until the chain has said what the contract is. A failed
+    // lookup rejects here and never selects a branch.
+    const kind = await this.resolveKindStrict(contractAddress, 'transferAdminRole');
+
+    // INV-1: the kind alone selects the function. INV-13: the checks below run in this order.
+    switch (kind) {
+      case 'sac-native':
+        // INV-9: answered before the method check, so every method learns the basic fact.
+        throw refused(
+          'transferAdminRole',
+          contractAddress,
+          new UnsupportedContractFeatures(
+            'The native XLM asset contract has no admin, so there is no admin to transfer.',
+            contractAddress,
+            ['SingleAdmin']
+          )
+        );
+
+      case 'sac-issued': {
+        // INV-30: a SAC never calls itself, so as its own admin it could never authorize
+        // anything again. Both strings passed StrKey validation, which has one spelling.
+        if (newAdmin === contractAddress) {
+          throw refused(
+            'transferAdminRole',
+            contractAddress,
+            new ConfigurationInvalid(
+              'A Stellar Asset Contract cannot be made its own admin: the admin could never be transferred again.',
+              contractAddress,
+              'newAdmin',
+              newAdmin
+            )
+          );
+        }
+
+        // INV-17: allow-list. The optional chain turns a missing config from an untyped
+        // caller into the same typed refusal. INV-25: only the method value is reported.
+        if (executionConfig?.method !== 'eoa') {
+          const method: unknown = executionConfig?.method;
+          throw refused(
+            'transferAdminRole',
+            contractAddress,
+            new ConfigurationInvalid(
+              `The admin of a Stellar Asset Contract can only be transferred through a connected wallet (execution method "eoa"). Received "${describeValue(method)}".`,
+              contractAddress,
+              'executionConfig.method',
+              method
+            )
+          );
+        }
+
+        // INV-4: the expiration is inert for a SAC; it is neither validated nor sent.
+        if (expirationLedger !== undefined) {
+          logger.debug(
+            'StellarAccessControlService.transferAdminRole',
+            `Expiration ${describeValue(expirationLedger)} ignored: a Stellar Asset Contract admin transfer has none`
+          );
+        }
+
+        // INV-18: the only call site. INV-24: runtimeApiKey is not forwarded.
+        return this.transferSacAdmin(contractAddress, newAdmin, executionConfig, onStatusChange);
+      }
+
+      case 'other':
+        break;
+
+      default: {
+        // INV-1: a fourth kind is a compile error here, and at run time sends nothing.
+        const unrecognised: never = kind;
+        void unrecognised;
+        throw refused(
+          'transferAdminRole',
+          contractAddress,
+          new OperationFailed(
+            'The contract type was not recognised, so no admin transfer was sent.',
+            contractAddress,
+            'transferAdminRole'
+          )
+        );
+      }
+    }
+
+    // INV-11: the two-step transfer needs a real ledger number. Checked before the ledger
+    // read, because validateExpirationLedger accepts undefined and NaN.
+    if (typeof expirationLedger !== 'number' || !Number.isInteger(expirationLedger)) {
+      throw refused(
+        'transferAdminRole',
+        contractAddress,
+        new ConfigurationInvalid(
+          'An expiration ledger is required to transfer the admin of this contract and must be a whole number.',
+          contractAddress,
+          'expirationLedger',
+          expirationLedger
+        )
+      );
+    }
 
     logger.info(
       'StellarAccessControlService.transferAdminRole',
@@ -1286,7 +1548,10 @@ export class StellarAccessControlService implements AccessControlService {
    * @param runtimeApiKey Optional session-only API key for methods like Relayer
    * @returns Promise resolving to operation result with transaction ID
    * @throws ConfigurationInvalid if contract address is invalid
-   * @throws OperationFailed if on-chain rejection (expired or unauthorized)
+   * @throws UnsupportedContractFeatures if the contract is a Stellar Asset Contract (its
+   *         admin transfer is one step and has nothing to accept)
+   * @throws OperationFailed if on-chain rejection (expired or unauthorized), or if the
+   *         contract type cannot be read from the chain (nothing was sent)
    *
    * @example
    * ```typescript
@@ -1306,6 +1571,9 @@ export class StellarAccessControlService implements AccessControlService {
   ): Promise<OperationResult> {
     // Validate contract address
     validateContractAddress(contractAddress);
+
+    // INV-8, INV-10: a SAC admin transfer is one step; there is nothing to accept.
+    await this.assertNotSac(contractAddress, 'acceptAdminTransfer', 'TwoStepAdmin');
 
     logger.info(
       'StellarAccessControlService.acceptAdminTransfer',

@@ -22,6 +22,13 @@
  * - {@link StellarAccessControlService.acceptAdminTransfer} - Accepts pending admin transfer
  * - {@link AdminTransferInitiatedEvent} - Pending admin transfer event from indexer
  *
+ * ## Stellar Asset Contract (SAC) Admin Transfer
+ *
+ * For an issued-asset SAC the admin transfer is one step and wallet-only:
+ * - {@link StellarAccessControlService.transferAdminRole} - Sends `set_admin`; the expiration is ignored
+ * - Role and ownership writes, `acceptAdminTransfer`, and a transfer on native XLM are refused
+ *   with a typed error before anything is built
+ *
  * ## Action Assembly
  *
  * - {@link assembleGrantRoleAction} - Prepares grant_role transaction
@@ -30,6 +37,7 @@
  * - {@link assembleAcceptOwnershipAction} - Prepares accept_ownership transaction
  * - {@link assembleTransferAdminRoleAction} - Prepares transfer_admin_role transaction with expiration
  * - {@link assembleAcceptAdminTransferAction} - Prepares accept_admin_transfer transaction
+ * - {@link assembleSetAdminAction} - Prepares a SAC's one-step set_admin transaction
  *
  * ## Feature Detection
  *

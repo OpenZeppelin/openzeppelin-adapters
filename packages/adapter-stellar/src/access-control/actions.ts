@@ -212,3 +212,33 @@ export function assembleAcceptAdminTransferAction(contractAddress: string): Stel
     transactionOptions: {},
   };
 }
+
+/**
+ * Assembles transaction data for a Stellar Asset Contract's one-step admin transfer.
+ *
+ * `set_admin(new_admin: Address)` takes effect in the transaction that carries it. There is
+ * no acceptance step and no expiration, and it cannot be undone except by the new admin.
+ * Only the current admin can authorize it.
+ *
+ * Pure: validates nothing, reads nothing and logs nothing. The caller validates both
+ * addresses and confirms the contract is an issued-asset SAC.
+ *
+ * @param contractAddress The SAC's contract address (C…)
+ * @param newAdmin The new admin: an account (G…) or a contract (C…)
+ * @returns Transaction data ready for execution
+ */
+export function assembleSetAdminAction(
+  contractAddress: string,
+  newAdmin: string
+): StellarTransactionData {
+  // INV-2: exactly one argument, the caller's string as passed. No caller placeholder and
+  // no expiration: the transaction data has nowhere to carry one.
+  return {
+    contractAddress,
+    functionName: 'set_admin',
+    args: [newAdmin],
+    argTypes: ['Address'],
+    argSchema: undefined,
+    transactionOptions: {},
+  };
+}
