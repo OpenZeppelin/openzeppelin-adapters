@@ -27,6 +27,7 @@ import type {
 import { ConfigurationInvalid, OperationFailed } from '@openzeppelin/ui-types';
 import { logger, validateSnapshot } from '@openzeppelin/ui-utils';
 
+import { StellarContractLoadError } from '../errors';
 import { signAndBroadcastStellarTransaction } from '../transaction/sender';
 import {
   assembleAcceptAdminTransferAction,
@@ -38,7 +39,23 @@ import {
 } from './actions';
 import { detectAccessControlCapabilities } from './feature-detection';
 import { createIndexerClient, StellarIndexerClient } from './indexer-client';
-import { getAdmin, getCurrentLedger, readCurrentRoles, readOwnership } from './onchain-reader';
+import {
+  getAdmin,
+  getCurrentLedger,
+  readCurrentRoles,
+  readOwnership,
+  readSacAdmin,
+} from './onchain-reader';
+import {
+  buildSacCapabilities,
+  contractKindUnavailableMessage,
+  getAdminAddressKind,
+  resolveStellarContractKind,
+  sacAdminReadFailedMessage,
+  toErrorCause,
+  type SacKind,
+  type StellarContractKind,
+} from './sac';
 import {
   validateAccountAddress,
   validateAddress,
@@ -67,9 +84,134 @@ interface StellarAccessControlContext {
 export class StellarAccessControlService implements AccessControlService {
   private readonly contractContexts = new Map<string, StellarAccessControlContext>();
   private readonly indexerClient: StellarIndexerClient;
+  /**
+   * Contract kind per address: the in-flight or settled lookup. A contract's kind cannot
+   * change, so answers are kept until dispose(); failed lookups are evicted (INV-14).
+   * Kept apart from contractContexts because unregistered contracts need a kind too.
+   */
+  private readonly contractKinds = new Map<string, Promise<StellarContractKind>>();
 
   constructor(private readonly networkConfig: StellarNetworkConfig) {
     this.indexerClient = createIndexerClient(networkConfig);
+  }
+
+  // ── Contract kind (SAC detection) ──────────────────────────────────────
+
+  /**
+   * Memoised contract-kind lookup. Concurrent callers share one ledger read, and only
+   * answers stay cached, so a failed read is retried on the next call.
+   */
+  private resolveKind(contractAddress: string): Promise<StellarContractKind> {
+    const cached = this.contractKinds.get(contractAddress);
+    if (cached) return cached;
+
+    const lookup = resolveStellarContractKind(contractAddress, this.networkConfig);
+    // INV-15: stored before anything awaits, so parallel reads share this lookup.
+    this.contractKinds.set(contractAddress, lookup);
+    lookup.then(
+      (kind) => {
+        logger.debug(
+          'StellarAccessControlService.resolveKind',
+          `Contract ${contractAddress} is ${kind}`
+        );
+      },
+      () => {
+        // INV-14: evict only this lookup, never a newer one stored after dispose().
+        if (this.contractKinds.get(contractAddress) === lookup) {
+          this.contractKinds.delete(contractAddress);
+        }
+      }
+    );
+    return lookup;
+  }
+
+  /**
+   * Contract kind for reads that could otherwise answer "not a SAC" or "no admin".
+   * A failed lookup rejects (INV-10); it never becomes 'other'.
+   *
+   * @throws OperationFailed with the load error's message and the load error as `cause`
+   */
+  private async resolveKindStrict(
+    contractAddress: string,
+    operation: string
+  ): Promise<StellarContractKind> {
+    try {
+      return await this.resolveKind(contractAddress);
+    } catch (error) {
+      // INV-23: the load error's message carries the address and network name only.
+      const message =
+        error instanceof StellarContractLoadError
+          ? error.message
+          : contractKindUnavailableMessage(contractAddress);
+      throw new OperationFailed(message, contractAddress, operation, toErrorCause(error));
+    }
+  }
+
+  /**
+   * Contract kind for the reads whose rule is "never throws". A failed lookup logs a
+   * warning and returns 'other', so the caller runs its standard path unchanged (DD-4,
+   * INV-12). The fallback is returned to this caller only and never cached.
+   */
+  private async resolveKindLenient(
+    contractAddress: string,
+    operation: string
+  ): Promise<StellarContractKind> {
+    try {
+      return await this.resolveKind(contractAddress);
+    } catch {
+      // The load error itself was already logged where it was created (errors.ts).
+      logger.warn(
+        `StellarAccessControlService.${operation}`,
+        `Could not read the contract kind for ${contractAddress}; using the standard path`
+      );
+      return 'other';
+    }
+  }
+
+  /**
+   * Admin of an issued SAC, read from the chain on every call (INV-16). Any failure is
+   * rethrown under the public method's `operation` (INV-11).
+   */
+  private async readIssuedSacAdmin(contractAddress: string, operation: string): Promise<string> {
+    try {
+      return await readSacAdmin(contractAddress, this.networkConfig);
+    } catch (error) {
+      // readSacAdmin already wraps; keep its underlying error as the cause.
+      const cause = error instanceof OperationFailed && error.cause ? error.cause : error;
+      throw new OperationFailed(
+        sacAdminReadFailedMessage(contractAddress),
+        contractAddress,
+        operation,
+        toErrorCause(cause)
+      );
+    }
+  }
+
+  /** SAC admin info, shared by getAdminInfo and exportSnapshot so both give the same shape. */
+  private async readSacAdminInfo(
+    contractAddress: string,
+    kind: SacKind,
+    operation: string
+  ): Promise<AdminInfo> {
+    // INV-7: native XLM has no admin. No chain call, no `state`.
+    if (kind === 'sac-native') {
+      return { admin: null };
+    }
+
+    const admin = await this.readIssuedSacAdmin(contractAddress, operation);
+    const adminAddressKind = getAdminAddressKind(admin);
+    // readSacAdmin already refuses anything else; this narrows the type without a cast.
+    if (adminAddressKind === undefined) {
+      throw new OperationFailed(
+        sacAdminReadFailedMessage(contractAddress),
+        contractAddress,
+        operation,
+        new Error('admin() did not return a G… or C… address')
+      );
+    }
+
+    // INV-6: a SAC admin cannot be renounced and has no pending transfer.
+    return { admin, state: 'active', adminAddressKind };
   }
 
   /**
@@ -181,6 +323,14 @@ export class StellarAccessControlService implements AccessControlService {
       );
     }
 
+    // INV-1, INV-10: the chain's executable type decides, never the schema; a failed
+    // lookup rejects rather than answering from the schema.
+    const kind = await this.resolveKindStrict(contractAddress, 'getCapabilities');
+    if (kind !== 'other') {
+      // INV-17: no indexer call for a SAC; supportsHistory is false regardless.
+      return buildSacCapabilities(kind);
+    }
+
     // Check if indexer is configured
     const indexerAvailable = await this.indexerClient.checkAvailability();
 
@@ -236,6 +386,12 @@ export class StellarAccessControlService implements AccessControlService {
       'StellarAccessControlService.getOwnership',
       `Reading ownership status for ${contractAddress}`
     );
+
+    // INV-8: a SAC has no owner. Lenient lookup: on failure, today's path (INV-12).
+    const kind = await this.resolveKindLenient(contractAddress, 'getOwnership');
+    if (kind !== 'other') {
+      return { owner: null };
+    }
 
     // Defense-in-depth: check capabilities before calling get_owner()
     // Only applies when contract is registered (context available for schema-based detection)
@@ -396,6 +552,12 @@ export class StellarAccessControlService implements AccessControlService {
       );
     }
 
+    // INV-8: a SAC has no roles, even with knownRoleIds registered. Lenient lookup (INV-12).
+    const kind = await this.resolveKindLenient(contractAddress, 'getCurrentRoles');
+    if (kind !== 'other') {
+      return [];
+    }
+
     // Use known role IDs if provided, otherwise attempt discovery
     let roleIds = context.knownRoleIds || [];
 
@@ -405,7 +567,8 @@ export class StellarAccessControlService implements AccessControlService {
         'StellarAccessControlService.getCurrentRoles',
         'No role IDs provided, attempting discovery via indexer'
       );
-      roleIds = await this.discoverKnownRoleIds(contractAddress);
+      // The private path, so the kind lookup is not attempted a second time (INV-21).
+      roleIds = await this.discoverRoleIds(contractAddress, context);
     }
 
     if (roleIds.length === 0) {
@@ -652,17 +815,29 @@ export class StellarAccessControlService implements AccessControlService {
    * Get expiration metadata for a transfer type.
    *
    * Stellar semantics: Both ownership and admin transfers require a user-provided
-   * expiration ledger number.
+   * expiration ledger number, except the admin transfer of a Stellar Asset Contract,
+   * which is one step (`set_admin`) and takes no expiration.
    *
-   * @param contractAddress - Contract address (validated but not used for Stellar)
-   * @param _transferType - 'ownership' or 'admin' (same semantics for both on Stellar)
-   * @returns Expiration metadata indicating required ledger number input
+   * @param contractAddress - Contract address
+   * @param transferType - 'ownership' or 'admin'
+   * @returns Expiration metadata: mode 'none' for a SAC admin transfer, otherwise a
+   *          required ledger number
+   * @throws OperationFailed for 'admin' when the contract type cannot be read
    */
   async getExpirationMetadata(
     contractAddress: string,
-    _transferType: 'ownership' | 'admin'
+    transferType: 'ownership' | 'admin'
   ): Promise<ExpirationMetadata> {
     validateContractAddress(contractAddress);
+
+    // INV-20: 'ownership' makes no lookup. INV-8, INV-10: 'admin' is 'none' for a SAC,
+    // and a failed lookup rejects rather than answering 'required'.
+    if (transferType === 'admin') {
+      const kind = await this.resolveKindStrict(contractAddress, 'getExpirationMetadata');
+      if (kind !== 'other') {
+        return { mode: 'none' };
+      }
+    }
 
     return {
       mode: 'required',
@@ -869,6 +1044,13 @@ export class StellarAccessControlService implements AccessControlService {
       'StellarAccessControlService.getAdminInfo',
       `Reading admin status for ${contractAddress}`
     );
+
+    // INV-10: the kind comes before the two-step guard, and a failed lookup rejects.
+    const kind = await this.resolveKindStrict(contractAddress, 'getAdminInfo');
+    if (kind !== 'other') {
+      // INV-6, INV-7, INV-17: the SAC's own admin() only; no get_admin, no indexer.
+      return this.readSacAdminInfo(contractAddress, kind, 'getAdminInfo');
+    }
 
     // Defense-in-depth: check capabilities before calling get_admin()
     // Only applies when contract is registered (context available for schema-based detection)
@@ -1175,6 +1357,23 @@ export class StellarAccessControlService implements AccessControlService {
       `Exporting snapshot for ${contractAddress}`
     );
 
+    // INV-10: a failed kind lookup rejects; the snapshot never silently drops the admin.
+    const kind = await this.resolveKindStrict(contractAddress, 'exportSnapshot');
+    if (kind !== 'other') {
+      // INV-9, DD-8: same read as getAdminInfo, not wrapped in the swallow-and-continue
+      // pattern below: a failed admin read rejects instead of exporting "no admin".
+      const sacSnapshot: AccessSnapshot = {
+        roles: [],
+        admin: await this.readSacAdminInfo(contractAddress, kind, 'exportSnapshot'),
+      };
+      if (!validateSnapshot(sacSnapshot)) {
+        const errorMsg = `Invalid snapshot structure for contract ${contractAddress}`;
+        logger.error('StellarAccessControlService.exportSnapshot', errorMsg);
+        throw new OperationFailed(errorMsg, contractAddress, 'exportSnapshot');
+      }
+      return sacSnapshot;
+    }
+
     // Read ownership (if supported)
     let ownership: OwnershipInfo | undefined;
     try {
@@ -1243,6 +1442,13 @@ export class StellarAccessControlService implements AccessControlService {
       options
     );
 
+    // INV-8, INV-17: no SAC history until the indexer indexes `set_admin`, so no indexer
+    // query for a SAC, whatever the options. Lenient lookup (INV-12).
+    const kind = await this.resolveKindLenient(contractAddress, 'getHistory');
+    if (kind !== 'other') {
+      return { items: [], pageInfo: { hasNextPage: false } };
+    }
+
     const isAvailable = await this.indexerClient.checkAvailability();
     if (!isAvailable) {
       logger.warn(
@@ -1259,11 +1465,12 @@ export class StellarAccessControlService implements AccessControlService {
   }
 
   /**
-   * Helper to get the admin account (AccessControl contracts only)
+   * Helper to get the admin account (two-step admin contracts and Stellar Asset Contracts)
    *
    * @param contractAddress The contract address
-   * @returns Promise resolving to admin address or null
+   * @returns Promise resolving to admin address or null (null for native XLM)
    * @throws ConfigurationInvalid if the contract address is invalid
+   * @throws OperationFailed if the contract type, or a SAC's admin, cannot be read
    */
   async getAdminAccount(contractAddress: string): Promise<string | null> {
     // Validate contract address
@@ -1273,6 +1480,15 @@ export class StellarAccessControlService implements AccessControlService {
       'StellarAccessControlService.getAdminAccount',
       `Reading admin for ${contractAddress}`
     );
+
+    // INV-10: strict lookup, before the two-step guard.
+    const kind = await this.resolveKindStrict(contractAddress, 'getAdminAccount');
+    if (kind === 'sac-native') {
+      return null; // INV-7
+    }
+    if (kind === 'sac-issued') {
+      return this.readIssuedSacAdmin(contractAddress, 'getAdminAccount'); // INV-6, INV-11
+    }
 
     // Defense-in-depth: check capabilities before calling get_admin()
     // Only applies when contract is registered (context available for schema-based detection)
@@ -1317,6 +1533,24 @@ export class StellarAccessControlService implements AccessControlService {
       );
     }
 
+    // INV-8, INV-17: a SAC has no roles, so no indexer query. Lenient lookup (INV-12).
+    const kind = await this.resolveKindLenient(contractAddress, 'discoverKnownRoleIds');
+    if (kind !== 'other') {
+      return [];
+    }
+
+    return this.discoverRoleIds(contractAddress, context);
+  }
+
+  /**
+   * Role discovery for a contract already known not to be a SAC (or whose kind could not
+   * be read). Shared by discoverKnownRoleIds and getCurrentRoles; unchanged from before
+   * SF-1 apart from being split out of discoverKnownRoleIds.
+   */
+  private async discoverRoleIds(
+    contractAddress: string,
+    context: StellarAccessControlContext
+  ): Promise<string[]> {
     // If knownRoleIds were explicitly provided, return them (they take precedence)
     if (context.knownRoleIds && context.knownRoleIds.length > 0) {
       logger.debug(
@@ -1400,6 +1634,7 @@ export class StellarAccessControlService implements AccessControlService {
    */
   dispose(): void {
     this.indexerClient.dispose();
+    this.contractKinds.clear(); // INV-20, INV-22
     logger.debug('StellarAccessControlService.dispose', 'Service disposed');
   }
 }
