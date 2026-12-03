@@ -96,6 +96,8 @@ export default defineOpenZeppelinAdapterViteConfig({
 
 The fragment (`getStellarViteConfig()` from `@openzeppelin/adapter-stellar/vite-config`) aliases `@stellar/stellar-sdk` to the adapter's own SDK copy, through the SDK's ES module entry. This is what keeps the adapter on SDK 16 in the browser when the app root still has an older SDK. Without the alias the adapter would run on that older SDK, and contracts with large specs would fail to load again.
 
+**Type-checking: write the Vite config as an ES module.** The `vite-config` entry is ESM-only for type-checking. Its declarations import `UserConfig` from `vite`, and Vite publishes its types as ES modules only. A CommonJS file that imports `@openzeppelin/adapter-stellar/vite-config` and type-checks with `"module": "node16"` or `"nodenext"` and `skipLibCheck: false` gets `TS1479` in `dist/vite-config.d.cts`. The same happens with `@openzeppelin/adapters-vite` and the other adapters' `vite-config` entries. Run-time behavior is not affected. To avoid the error, use `vite.config.mts`, or `vite.config.ts` in a package with `"type": "module"`, or set `skipLibCheck: true`.
+
 ---
 
 ## Transaction Execution
