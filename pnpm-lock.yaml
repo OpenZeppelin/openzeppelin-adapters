@@ -570,8 +570,8 @@ importers:
         specifier: ^16.4.1
         version: 16.4.1
       '@stellar/stellar-xdr-json':
-        specifier: ^23.0.0
-        version: 23.0.0
+        specifier: ^30.0.0
+        version: 30.0.0
       '@web3icons/react':
         specifier: ^4.0.19
         version: 4.1.17(react@19.2.4)(typescript@5.9.3)
@@ -3114,8 +3114,8 @@ packages:
     engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@stellar/stellar-xdr-json@23.0.0':
-    resolution: {integrity: sha512-0jxWuaSZY5VfogL9YMPhjxBM7a3jwTQfSCzFUy0lkSoPrl5cNxhzx854+iidNY2Xu3pFB8x61XZ1wJapu7OHMA==}
+  '@stellar/stellar-xdr-json@30.0.0':
+    resolution: {integrity: sha512-8kU8er2N5j6eOc1nMPHPlcZSO+QD9XMZ8LILN7i8k/TnKp/VTV7rgHEIWm7pW6Fz11e+DMpI+pffKsrdhPapmw==}
 
   '@swc/helpers@0.5.19':
     resolution: {integrity: sha512-QamiFeIK3txNjgUTNppE6MiG3p7TdninpZu0E0PbqVh1a9FNLT2FRhisaa4NcaX52XVhA5l7Pk58Ft7Sqi/2sA==}
@@ -11816,7 +11816,7 @@ snapshots:
       - debug
       - supports-color
 
-  '@stellar/stellar-xdr-json@23.0.0': {}
+  '@stellar/stellar-xdr-json@30.0.0': {}
 
   '@swc/helpers@0.5.19':
     dependencies:

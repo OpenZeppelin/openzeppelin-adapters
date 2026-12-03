@@ -2,7 +2,8 @@
 '@openzeppelin/adapter-stellar': major
 ---
 
-Upgrade to `@stellar/stellar-sdk` 16.4 so contracts with large specs load.
+Upgrade to `@stellar/stellar-sdk` 16.4 so contracts with large specs load, and load Stellar Asset
+Contracts with their protocol 30 interface.
 
 **Why**
 
@@ -29,7 +30,8 @@ major release because of what it requires from the app around it.
    (16.0.0), if you use it. Its peer range on this adapter moves to the 7.x line. Nothing changes
    in how you call it.
 5. **Re-test what the sections below describe:** inputs that pass numbers as strings, code that
-   reads contract loading errors, and wallet signing, including hardware wallets.
+   reads contract loading errors, wallet signing, including hardware wallets, and saved UI Builder
+   forms for the `approve` function of a Stellar Asset Contract.
 
 **Dependencies**
 
@@ -38,6 +40,7 @@ major release because of what it requires from the app around it.
 | `@stellar/stellar-sdk`            | `^14.1.1`        | `^16.4.1`                    |
 | `@creit.tech/stellar-wallets-kit` | `^1.8.0`         | `^1.9.5`                     |
 | `@stellar/stellar-base`           | (through SDK 14) | `^14.1.0`, declared directly |
+| `@stellar/stellar-xdr-json`       | `^23.0.0`        | `^30.0.0`                    |
 
 - `@stellar/stellar-base` is there only for the wallet kit, which declares it as a peer
   dependency. SDK 16 no longer brings it. The adapter never imports it, and the wallet kit modules
@@ -46,7 +49,7 @@ major release because of what it requires from the app around it.
 - Only strings cross the wallet kit boundary (the transaction as XDR going in, the signed XDR
   coming back), so the kit's `stellar-base` 14 and the adapter's SDK 16 never share an object.
 - Peer dependencies of the adapter are the same.
-- Apps exported from UI Builder get the same three ranges from now on. Apps exported earlier are
+- Apps exported from UI Builder get the same four ranges from now on. Apps exported earlier are
   not touched.
 - SDK 16 makes its HTTP requests with `fetch` instead of axios.
 
@@ -96,6 +99,26 @@ whose `code` says why:
   the load fails with `SAC_SPEC_UNAVAILABLE`. It never falls back to the SAC interface built into
   the SDK, which is older.
 - Other failures keep the `Failed to load contract: …` message.
+
+**Stellar Asset Contracts**
+
+The adapter now loads the Stellar Asset Contract spec from commit
+`4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea` of `stellar/stellar-asset-contract-spec`, the protocol
+30 interface, and encodes it with `@stellar/stellar-xdr-json` 30. What a SAC shows changes:
+
+- The function `trust` is new.
+- The fourth input of `approve` is `live_until_ledger`. It was `expiration_ledger`. A saved UI
+  Builder form for SAC `approve` stores the old name, so re-test it.
+- The event `TransferMuxed` is gone. `TransferWithAmountOnly`, `TransferWithMuxedString`,
+  `TransferWithMuxedBytes`, `MintWithAmountOnly`, `MintWithMuxedString` and `MintWithMuxedBytes`
+  are new.
+- `admin`, `set_admin` and the other functions are unchanged.
+
+The spec stays pinned to a commit, never a branch. The encoder's WASM still comes from `unpkg.com`,
+at the version of `@stellar/stellar-xdr-json` installed in your app. If the spec or the WASM cannot
+be loaded, the load fails with `SAC_SPEC_UNAVAILABLE` and the same messages as before. The failure
+is logged once, with the URL that failed on the error's `cause`; the separate
+`[stellar:sac:spec-source]` and `[stellar:sac:xdr]` log lines are gone.
 
 **Vite config**
 

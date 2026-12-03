@@ -20,7 +20,7 @@ export const stellarAdapterConfig: AdapterConfig = {
 
       // SAC (Stellar Asset Contract) support - dynamically loaded from CDN
       // These are needed for XDR encoding when working with SAC contracts
-      '@stellar/stellar-xdr-json': '^23.0.0',
+      '@stellar/stellar-xdr-json': '^30.0.0',
       'lossless-json': '^4.0.2',
 
       // Wallet connection and integration

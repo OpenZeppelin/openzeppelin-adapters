@@ -35,6 +35,7 @@ No import or call changes. What changes is around the adapter:
 3. Keep `@creit.tech/stellar-wallets-kit` on 1.9.x. Kit 2.x is not supported.
 4. If you use `@openzeppelin/adapters-vite`, update it to the major released together with adapter 7.0.0.
 5. Re-test inputs that pass numbers as strings, any code that reads contract loading errors (the `NO_WASM:` message prefix is gone; read `code`, below), and wallet signing.
+6. Re-test saved forms for the `approve` function of a Stellar Asset Contract. They store the input `expiration_ledger`; the protocol 30 interface names it `live_until_ledger` (see [Stellar Asset Contract (SAC) Support](#stellar-asset-contract-sac-support)).
 
 The 7.0.0 entry in the package `CHANGELOG.md` has the full migration notes.
 
@@ -339,9 +340,15 @@ The adapter fully supports Stellar Asset Contracts (SACs), which are special con
 ### How SAC Support Works
 
 1. **Detection**: When loading a contract, the adapter checks its executable type via RPC
-2. **Specification Loading**: For SAC contracts, the adapter fetches the official SAC specification from GitHub
-3. **XDR Encoding**: The JSON spec is converted to XDR format using `@stellar/stellar-xdr-json`
+2. **Specification Loading**: For SAC contracts, the adapter fetches the official SAC specification from [`stellar/stellar-asset-contract-spec`](https://github.com/stellar/stellar-asset-contract-spec) at a pinned commit, `4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea` (protocol 30). The pin never follows a branch, so an upstream change cannot change what the adapter loads; moving it is a reviewed change in the adapter.
+3. **XDR Encoding**: The JSON spec is converted to XDR format using `@stellar/stellar-xdr-json` 30
 4. **UI Generation**: The contract-loading / schema pipeline generates the same UI fields as regular WASM contracts
+
+The pinned spec is the protocol 30 SAC interface. Compared with adapter 6.x:
+
+- The function `trust` is new.
+- The fourth input of `approve` is `live_until_ledger` (it was `expiration_ledger`).
+- The event `TransferMuxed` is gone; `TransferWithAmountOnly`, `TransferWithMuxedString`, `TransferWithMuxedBytes`, `MintWithAmountOnly`, `MintWithMuxedString` and `MintWithMuxedBytes` are new.
 
 A detected SAC loads only from this spec. If detection or the spec load fails, the load fails with a typed error; it never falls back to the Stellar SDK's generic client, which would serve the SDK's embedded, older SAC interface without an error.
 
@@ -357,6 +364,8 @@ The `@stellar/stellar-xdr-json` library requires a ~3MB WebAssembly module for X
 - Reduces bundle size by 3MB for users who don't use SAC contracts
 - Loads the WASM only when a SAC contract is actually detected (lazy loading)
 - Simplifies the build configuration
+
+The WASM URL carries the version of the `@stellar/stellar-xdr-json` package installed in your app, read at run time, so the WASM and the package's JavaScript always match. As in 6.x, an app with a Content Security Policy must allow requests to `https://unpkg.com` (the WASM) and `https://raw.githubusercontent.com` (the spec) for SACs to load.
 
 ---
 
