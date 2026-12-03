@@ -2,8 +2,10 @@ import {
   Account,
   BASE_FEE,
   Contract,
+  inspectAuthEntry,
   rpc as StellarRpc,
   TransactionBuilder,
+  type Transaction,
 } from '@stellar/stellar-sdk';
 
 import type {
@@ -19,8 +21,10 @@ import { describeError, StellarArgumentEncodingError } from '../errors';
 import { argsToScVals } from '../transform/input-parser';
 import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/connection';
 import {
+  StellarTransactionAuthorizationRequiredError,
   StellarTransactionConfirmationTimeoutError,
   StellarTransactionFailedError,
+  UNKNOWN_AUTH_SIGNER,
 } from './errors';
 import { ExecutionStrategy } from './execution-strategy';
 import type { StellarTransactionData } from './formatter';
@@ -59,6 +63,53 @@ function getSorobanRpcServer(networkConfig: StellarNetworkConfig): StellarRpc.Se
   return new StellarRpc.Server(rpcUrl, {
     allowHttp,
   });
+}
+
+/**
+ * Returns the addresses that must authorize the prepared transaction and are not covered by
+ * its source account, distinct and in entry order. An empty array means the wallet's
+ * signature on the transaction is enough.
+ *
+ * Pure and synchronous: reads only the operations' `auth` entries as `prepareTransaction`
+ * assembled them, makes no network call and never modifies the transaction (INV-21, INV-22).
+ *
+ * Fail-closed (INV-20): an entry is covered only when `inspectAuthEntry` reports
+ * 'sourceAccount' credentials. Every other kind, including address credentials for the
+ * source itself and kinds a later SDK adds, is uncovered. This path never signs an entry, so
+ * none of them could be satisfied. An entry or an `auth` list that cannot be read adds
+ * "unknown". Never throws.
+ */
+function findUncoveredAuthSigners(transaction: Transaction): string[] {
+  const uncovered = new Set<string>(); // insertion order is entry order (INV-23)
+  try {
+    for (const operation of transaction.operations) {
+      // Only contract invocations carry authorization entries; any other operation has none.
+      const auth: unknown = 'auth' in operation ? operation.auth : undefined;
+      if (auth === undefined) continue;
+      if (!Array.isArray(auth)) {
+        uncovered.add(UNKNOWN_AUTH_SIGNER);
+        continue;
+      }
+      for (const entry of auth) {
+        try {
+          const info = inspectAuthEntry(entry);
+          if (info.credentialType === 'sourceAccount') continue;
+          uncovered.add(
+            typeof info.address === 'string' && info.address.length > 0
+              ? info.address
+              : UNKNOWN_AUTH_SIGNER
+          );
+        } catch {
+          // An entry that cannot be read is refused, never let through (INV-20).
+          uncovered.add(UNKNOWN_AUTH_SIGNER);
+        }
+      }
+    }
+  } catch {
+    // The entries could not be enumerated at all: refuse rather than ask for a signature.
+    uncovered.add(UNKNOWN_AUTH_SIGNER);
+  }
+  return [...uncovered];
 }
 
 /**
@@ -306,6 +357,14 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
         throw new Error(`Transaction simulation/preparation failed: ${(error as Error).message}`);
       }
 
+      // --- Step 4b: Pre-sign Authorization Check --- //
+      // INV-19: a transaction the wallet's signature cannot authorize never reaches the
+      // wallet or the network. Thrown outside every inner try, so nothing rewraps it.
+      const uncoveredSigners = findUncoveredAuthSigners(transaction);
+      if (uncoveredSigners.length > 0) {
+        throw new StellarTransactionAuthorizationRequiredError(connectedAddress, uncoveredSigners);
+      }
+
       onStatusChange('pendingSignature', {});
 
       // --- Step 5: Sign Transaction --- //
@@ -372,6 +431,19 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
           txHash: error.txHash,
           message: error.message,
         });
+        throw error;
+      }
+      // INV-5, INV-12, INV-14: the pre-sign refusal is typed and unwrapped too. Its status has
+      // no hash, because nothing was submitted.
+      if (error instanceof StellarTransactionAuthorizationRequiredError) {
+        logSafely(() =>
+          logger.error(SYSTEM_LOG_TAG, error.message, {
+            code: error.code,
+            sourceAccount: error.sourceAccount,
+            requiredSigners: error.requiredSigners,
+          })
+        );
+        deliverTerminalStatus(onStatusChange, 'error', { message: error.message });
         throw error;
       }
 

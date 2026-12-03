@@ -1,12 +1,14 @@
 /**
- * Typed outcomes of a submitted wallet (EOA) transaction that are not success.
+ * Typed errors of the wallet (EOA) path: the two outcomes of a submitted transaction that
+ * are not success, and the refusal before signing.
  *
  * Public: exported from the package root so a consumer can branch on the class. The
  * `name` and `code` values are public API; renaming one is a breaking change.
  *
- * Fields are plain strings and numbers, so no Stellar SDK type reaches the emitted
- * declarations. Messages carry only the hash, the result code name and the wait length:
- * never an RPC URL, SDK text or XDR, because they are shown in apps and pasted into reports.
+ * Fields are plain strings, numbers and string arrays, so no Stellar SDK type reaches the
+ * emitted declarations. Messages carry only the hash, the result code name, the wait length
+ * or public addresses: never an RPC URL, SDK text or XDR, because they are shown in apps and
+ * pasted into reports.
  */
 
 /**
@@ -75,5 +77,45 @@ export class StellarTransactionConfirmationTimeoutError extends Error {
     this.txHash = txHash;
     this.waitedMs = waitedMs;
     this.cause = cause;
+  }
+}
+
+/** Stands in for a required signer whose address could not be read. Internal. */
+export const UNKNOWN_AUTH_SIGNER = 'unknown';
+
+/**
+ * The prepared transaction carries at least one authorization entry that the source
+ * account (the connected wallet) does not cover, so the wallet's signature on the
+ * transaction cannot authorize it and the chain would reject it. Thrown after preparation
+ * and before the wallet is asked to sign: nothing was signed or submitted, and no fee was
+ * charged. Typical causes: the wallet is not the contract's admin, or the admin is a
+ * contract.
+ *
+ * Not one of the outcomes in StellarTransactionOutcomeErrorCode: nothing was submitted,
+ * so it has no hash.
+ */
+export class StellarTransactionAuthorizationRequiredError extends Error {
+  override readonly name = 'StellarTransactionAuthorizationRequiredError';
+  readonly code = 'TRANSACTION_AUTHORIZATION_REQUIRED' as const;
+  /** The transaction's source account: the connected wallet's G… address. */
+  readonly sourceAccount: string;
+  /**
+   * The addresses whose authorization the transaction needs and the source does not give,
+   * distinct, in entry order. G… or C… strkeys, or "unknown" (once) for an entry whose
+   * address could not be read. Never empty.
+   */
+  readonly requiredSigners: readonly string[];
+
+  constructor(sourceAccount: string, requiredSigners: readonly string[]) {
+    // INV-23: never empty, whatever the caller passes.
+    const signers = Object.freeze(
+      requiredSigners.length > 0 ? [...requiredSigners] : [UNKNOWN_AUTH_SIGNER]
+    );
+    super(
+      `This transaction needs authorization from ${signers.join(', ')}, which the connected ` +
+        `account ${sourceAccount} cannot give. Nothing was signed or sent.`
+    );
+    this.sourceAccount = sourceAccount;
+    this.requiredSigners = signers;
   }
 }
