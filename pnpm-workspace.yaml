@@ -60,12 +60,12 @@ overrides:
   'shell-quote@>=1.0.0 <1.11.0': ^1.11.0
   'axios@>=1.0.0 <1.20.0': ^1.20.0
   'follow-redirects@>=1.0.0 <1.16.2': ^1.16.2
-  # Crosses toml's major: @stellar/stellar-sdk@14 and @project-serum/anchor declare ^3.0.0 and
-  # 3.0.0 is the last 3.x, but every toml advisory up to 5.0.0 is only fixed in 5.0.1. Both call
-  # only `toml.parse(str)`, which 5.x keeps as the same CommonJS export with no Node-only imports.
-  # Two behaviour changes: integers beyond Number.MAX_SAFE_INTEGER now throw instead of rounding,
-  # and parse errors carry their position in `e.location` (start/end) with `e.line`/`e.column`
-  # undefined, so stellar-sdk's invalid-stellar.toml message reports "line undefined".
+  # Crosses toml's major: @project-serum/anchor declares ^3.0.0 and 3.0.0 is the last 3.x, but
+  # every toml advisory up to 5.0.0 is only fixed in 5.0.1. It calls only `toml.parse(str)`, which
+  # 5.x keeps as the same CommonJS export with no Node-only imports. Two behaviour changes:
+  # integers beyond Number.MAX_SAFE_INTEGER now throw instead of rounding, and parse errors carry
+  # their position in `e.location` (start/end) with `e.line`/`e.column` undefined.
+  # @stellar/stellar-sdk 16 uses smol-toml and no longer depends on toml.
   'toml@>=3.0.0 <5.0.1': ^5.0.1
   'fast-uri@>=3.0.0 <3.1.9': ^3.1.9
   'brace-expansion@>=1.0.0 <1.1.21': ^1.1.21

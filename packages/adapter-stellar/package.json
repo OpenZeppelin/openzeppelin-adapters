@@ -48,9 +48,10 @@
     "postinstall": "pnpm validate-stellar-types || echo '⚠️  Stellar SDK type validation warnings detected'"
   },
   "dependencies": {
-    "@creit.tech/stellar-wallets-kit": "^1.8.0",
+    "@creit.tech/stellar-wallets-kit": "^1.9.5",
     "@openzeppelin/relayer-sdk": "1.9.0",
-    "@stellar/stellar-sdk": "^14.1.1",
+    "@stellar/stellar-base": "^14.1.0",
+    "@stellar/stellar-sdk": "^16.4.1",
     "@stellar/stellar-xdr-json": "^23.0.0",
     "@web3icons/react": "^4.0.19",
     "lodash-es": "^4.18.1",

@@ -7,11 +7,74 @@
  * See: docs/ADAPTER_ARCHITECTURE.md § "Build-Time Requirements"
  */
 
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import type { UserConfig } from 'vite';
 
+const STELLAR_SDK_PACKAGE_NAME = '@stellar/stellar-sdk';
+
 const require = createRequire(import.meta.url);
-const STELLAR_SDK_NODE_ENTRY = require.resolve('@stellar/stellar-sdk');
+
+/** The adapter's own SDK copy, through its CommonJS entry. */
+const STELLAR_SDK_CJS_ENTRY = require.resolve(STELLAR_SDK_PACKAGE_NAME);
+
+/** Parsed package.json, or undefined when it cannot be read or parsed. */
+function readManifest(manifestPath: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    // An unreadable manifest only means the CommonJS fallback is used.
+    return undefined;
+  }
+}
+
+/** Walks up from the resolved entry to the directory whose package.json names the SDK. */
+function findSdkPackage(
+  entry: string
+): { dir: string; manifest: Record<string, unknown> } | undefined {
+  let dir = path.dirname(entry);
+  for (;;) {
+    const manifestPath = path.join(dir, 'package.json');
+    // lib/esm and lib/cjs carry their own package.json without a name, so keep walking.
+    if (existsSync(manifestPath)) {
+      const manifest = readManifest(manifestPath);
+      if (manifest?.name === STELLAR_SDK_PACKAGE_NAME) return { dir, manifest };
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/**
+ * The file the alias points at: the SDK's ESM entry as its own manifest declares it
+ * (`exports['.'].import`), when that is a string naming an existing file inside the
+ * package; otherwise the CommonJS entry. Never throws on the manifest's content.
+ */
+function resolveStellarSdkAliasTarget(cjsEntry: string): string {
+  const pkg = findSdkPackage(cjsEntry);
+  if (!pkg) return cjsEntry;
+
+  const { exports } = pkg.manifest;
+  const rootExport =
+    typeof exports === 'object' && exports !== null && '.' in exports ? exports['.'] : undefined;
+  const importEntry =
+    typeof rootExport === 'object' && rootExport !== null && 'import' in rootExport
+      ? rootExport.import
+      : undefined;
+  if (typeof importEntry !== 'string') return cjsEntry;
+
+  const target = path.resolve(pkg.dir, importEntry);
+  const relative = path.relative(pkg.dir, target);
+  const insidePackage = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return insidePackage && existsSync(target) ? target : cjsEntry;
+}
+
+const STELLAR_SDK_ALIAS_TARGET = resolveStellarSdkAliasTarget(STELLAR_SDK_CJS_ENTRY);
 
 /**
  * Returns the Vite configuration required for Stellar adapter compatibility
@@ -47,9 +110,10 @@ export function getStellarViteConfig(): UserConfig {
 
     resolve: {
       alias: {
-        // Avoid the SDK browser UMD bundle so Vite can prebundle the Node entry
-        // and preserve named imports used throughout the adapter.
-        '@stellar/stellar-sdk': STELLAR_SDK_NODE_ENTRY,
+        // An absolute path into the adapter's own SDK copy. It wins over an app's own
+        // SDK pin, so the adapter never runs on an older SDK (on 14 the 50-item spec
+        // cap would return silently). The ESM entry lets the bundler tree-shake it.
+        '@stellar/stellar-sdk': STELLAR_SDK_ALIAS_TARGET,
       },
       // Module Deduplication
       // Ensure singleton instances of shared dependencies

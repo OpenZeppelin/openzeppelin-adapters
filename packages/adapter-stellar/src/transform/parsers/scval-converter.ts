@@ -1,7 +1,9 @@
 import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
 
 import { isEnumValue, type FunctionParameter } from '@openzeppelin/ui-types';
+import { logger } from '@openzeppelin/ui-utils';
 
+import { StellarArgumentEncodingError } from '../../errors';
 import { convertStellarTypeToScValType } from '../../utils/formatting';
 import { convertEnumToScVal } from '../../utils/input-parsing';
 import { isPrimitiveParamType } from '../../utils/stellar-types';
@@ -15,6 +17,40 @@ import type { SorobanEnumValue } from './types';
 // FunctionParameter already includes enumMetadata in its type definition (from @openzeppelin/ui-types)
 // No need for a separate type wrapper
 type EnumAwareFunctionParameter = FunctionParameter;
+
+/**
+ * Encodes a function's arguments in order with valueToScVal: element i is
+ * valueToScVal(args[i], argTypes[i], argSchema?.[i]).
+ *
+ * Wraps the per-argument call rather than valueToScVal itself, which is recursive and
+ * would nest messages. Stops at the first argument that fails, so a caller never gets a
+ * partial list to build a transaction from.
+ *
+ * @throws StellarArgumentEncodingError naming the failing argument's position, name and
+ * type, with the underlying error on `cause`.
+ */
+export function argsToScVals(
+  args: readonly unknown[],
+  argTypes: readonly string[],
+  argSchema?: readonly (FunctionParameter | undefined)[]
+): xdr.ScVal[] {
+  return args.map((arg, index) => {
+    const argType = argTypes[index];
+    const schema = argSchema?.[index];
+    try {
+      return valueToScVal(arg, argType, schema);
+    } catch (error) {
+      const encodingError = new StellarArgumentEncodingError(index, argType, schema?.name, error);
+      logger.error('stellar:args-to-scval', encodingError.message, {
+        code: encodingError.code,
+        argIndex: index,
+        argType,
+        cause: error,
+      });
+      throw encodingError;
+    }
+  });
+}
 
 /**
  * Converts a value to ScVal with comprehensive generic type support.
@@ -77,8 +113,7 @@ export function valueToScVal(
       const wrapped = possibleEnumValue;
       const parsed = parsePrimitive(wrapped.value, wrapped.type);
       const finalVal = parsed !== null ? parsed : wrapped.value;
-      const scValType = convertStellarTypeToScValType(wrapped.type);
-      const typeHint = Array.isArray(scValType) ? scValType[0] : scValType;
+      const typeHint = convertStellarTypeToScValType(wrapped.type);
       return nativeToScVal(finalVal, { type: typeHint });
     }
 
@@ -211,8 +246,7 @@ export function valueToScVal(
 
       return nativeToScVal(bytesValue);
     }
-    const scValType = convertStellarTypeToScValType(parameterType);
-    const typeHint = Array.isArray(scValType) ? scValType[0] : scValType;
+    const typeHint = convertStellarTypeToScValType(parameterType);
     return nativeToScVal(value, { type: typeHint });
   }
 
@@ -286,14 +320,10 @@ export function valueToScVal(
             }
 
             // Create ScVals for key and value
-            const keyScValType = convertStellarTypeToScValType(entry[0].type);
-            const keyTypeHint = Array.isArray(keyScValType) ? keyScValType[0] : keyScValType;
+            const keyTypeHint = convertStellarTypeToScValType(entry[0].type);
             const keyScVal = nativeToScVal(processedKey, { type: keyTypeHint });
 
-            const valueScValType = convertStellarTypeToScValType(entry[1].type);
-            const valueTypeHint = Array.isArray(valueScValType)
-              ? valueScValType[0]
-              : valueScValType;
+            const valueTypeHint = convertStellarTypeToScValType(entry[1].type);
             const valueScVal = nativeToScVal(processedValue, { type: valueTypeHint });
 
             mapEntries.push(
@@ -397,8 +427,7 @@ export function valueToScVal(
 
     default: {
       // Unknown generic type - fallback to basic conversion
-      const scValType = convertStellarTypeToScValType(parameterType);
-      const typeHint = Array.isArray(scValType) ? scValType[0] : scValType;
+      const typeHint = convertStellarTypeToScValType(parameterType);
       return nativeToScVal(value, { type: typeHint });
     }
   }

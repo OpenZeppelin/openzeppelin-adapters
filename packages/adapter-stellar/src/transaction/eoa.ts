@@ -15,7 +15,7 @@ import type {
 import { logger, userRpcConfigService } from '@openzeppelin/ui-utils';
 
 import { CALLER_PLACEHOLDER } from '../access-control/actions';
-import { valueToScVal } from '../transform/input-parser';
+import { argsToScVals } from '../transform/input-parser';
 import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/connection';
 import { ExecutionStrategy } from './execution-strategy';
 import type { StellarTransactionData } from './formatter';
@@ -100,13 +100,9 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
         arg === CALLER_PLACEHOLDER ? connectedAddress : arg
       );
 
-      // Add the contract call operation (convert args to ScVal with comprehensive type support)
-      const scValArgs = resolvedArgs.map((arg, index) => {
-        const argType = txData.argTypes[index];
-        const argSchema = txData.argSchema?.[index]; // Pass schema for struct field type resolution
-
-        return valueToScVal(arg, argType, argSchema);
-      });
+      // Encode every argument before the operation exists: a failure here stops the
+      // execution before anything is simulated, signed or sent.
+      const scValArgs = argsToScVals(resolvedArgs, txData.argTypes, txData.argSchema);
 
       transactionBuilder.addOperation(contract.call(txData.functionName, ...scValArgs));
 
@@ -213,7 +209,9 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
 
       onStatusChange('error', {});
 
-      throw new Error(errorMessage);
+      // Keep the original on `cause` so a caller can still read typed fields such as
+      // StellarArgumentEncodingError.argIndex.
+      throw Object.assign(new Error(errorMessage), { cause: error });
     }
   }
 

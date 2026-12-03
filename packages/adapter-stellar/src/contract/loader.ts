@@ -10,6 +10,12 @@ import type {
 import { logger } from '@openzeppelin/ui-utils';
 
 import { getStellarExplorerAddressUrl } from '../configuration/explorer';
+import {
+  createContractLoadError,
+  createSacSpecUnavailableError,
+  describeError,
+  StellarContractLoadError,
+} from '../errors';
 import { extractStructFields, isStructType } from '../mapping/struct-fields';
 import { checkStellarFunctionStateMutability } from '../query/handler';
 import { getSacSpecArtifacts } from '../sac/spec-cache';
@@ -18,8 +24,16 @@ import { extractSorobanTypeFromScSpec } from '../utils/type-detection';
 import { getStellarContractType } from './type';
 
 /**
- * Load a Stellar contract using the official Stellar SDK approach
- * Based on the patterns from the official Stellar laboratory
+ * Loads a contract's schema by address.
+ *
+ * The executable-type read decides the path, and nothing falls back from it: a SAC
+ * loads only from the adapter's SAC spec, and the SDK's generic client is used only
+ * once the ledger read has said "not a SAC". On SDK 16 the generic client would serve
+ * a SAC from its embedded, pre-protocol-30 spec without any error.
+ *
+ * @throws StellarContractLoadError for a contract that is missing, has no Wasm, cannot
+ * be read, or is a SAC whose spec cannot be loaded; `Error("Failed to load contract: …")`
+ * for anything else.
  */
 export async function loadStellarContractFromAddress(
   contractAddress: string,
@@ -33,67 +47,22 @@ export async function loadStellarContractFromAddress(
   });
 
   try {
-    // Validate contract address
+    // Validate before any network call
     if (!StellarSdk.StrKey.isValidContract(contractAddress)) {
       throw new Error(`Invalid contract address: ${contractAddress}`);
     }
 
-    // Special-case: detect SAC and construct spec locally
-    try {
-      const execType = await getStellarContractType(contractAddress, networkConfig);
+    const execType = await getStellarContractType(contractAddress, networkConfig);
+    logger.info(
+      'loadStellarContractFromAddress',
+      `Detected executable type: ${execType ?? 'other (resolved by the SDK client)'}`
+    );
 
-      if (execType === 'contractExecutableStellarAsset') {
-        const { base64Entries, specEntries } = await getSacSpecArtifacts();
-        const spec = new StellarSdk.contract.Spec(base64Entries);
-
-        const functions = await extractFunctionsFromSpec(
-          spec,
-          contractAddress,
-          specEntries,
-          networkConfig
-        );
-
-        return {
-          name: `Stellar Asset Contract ${contractAddress.slice(0, 8)}...`,
-          ecosystem: 'stellar',
-          functions,
-          metadata: {
-            specEntries,
-          },
-        };
-      }
-    } catch (e) {
-      // If detection path fails unexpectedly, fall back to SDK client path below
-      logger.warn(
-        'loadStellarContractFromAddress',
-        'SAC detection failed, falling back to regular client:',
-        e
-      );
+    if (execType === 'contractExecutableStellarAsset') {
+      return await loadStellarAssetContract(contractAddress, networkConfig);
     }
 
-    // Create contract client using the official Stellar SDK approach
-    // Laboratory note: some contracts may be missing Wasm/definition retrievable via RPC.
-    // In that case the SDK can throw an internal error like
-    // "Cannot destructure property 'length'...". Detect and surface an explicit error.
-    let contractClient: StellarSdk.contract.Client;
-    try {
-      contractClient = await StellarSdk.contract.Client.from({
-        contractId: contractAddress,
-        networkPassphrase: networkConfig.networkPassphrase,
-        rpcUrl: networkConfig.sorobanRpcUrl,
-      });
-    } catch (e) {
-      const message = (e as Error)?.message || String(e);
-      if (message.includes("Cannot destructure property 'length'")) {
-        const friendly =
-          'Unable to fetch contract metadata from RPC. The contract appears to have no published Wasm/definition on this network.';
-        logger.error('loadStellarContractFromAddress', friendly);
-        throw new Error(`NO_WASM: ${friendly}`);
-      }
-      throw e;
-    }
-
-    logger.info('loadStellarContractFromAddress', 'Contract client created successfully');
+    const contractClient = await createContractClient(contractAddress, networkConfig);
 
     // Get spec entries - try different approaches to access them
     let specEntries: xdr.ScSpecEntry[] = [];
@@ -157,14 +126,75 @@ export async function loadStellarContractFromAddress(
       },
     };
   } catch (error) {
-    const msg = (error as Error)?.message || String(error);
-    // Preserve explicit NO_WASM error so downstream can surface it to the user
-    if (msg.startsWith('NO_WASM:')) {
-      logger.error('loadStellarContractFromAddress', msg);
-      throw new Error(msg);
+    // Typed errors are already logged and worded for the user; pass the same object on.
+    if (error instanceof StellarContractLoadError) {
+      throw error;
     }
     logger.error('loadStellarContractFromAddress', 'Failed to load contract:', error);
-    throw new Error(`Failed to load contract: ${msg}`);
+    throw new Error(`Failed to load contract: ${describeError(error)}`);
+  }
+}
+
+/**
+ * Builds the schema of a Stellar Asset Contract from the adapter's SAC spec. Any failure
+ * here ends the load with SAC_SPEC_UNAVAILABLE; it never falls through to the SDK client.
+ */
+async function loadStellarAssetContract(
+  contractAddress: string,
+  networkConfig: StellarNetworkConfig
+): Promise<ContractSchema> {
+  try {
+    const { base64Entries, specEntries } = await getSacSpecArtifacts();
+    const spec = new StellarSdk.contract.Spec(base64Entries);
+    const functions = await extractFunctionsFromSpec(
+      spec,
+      contractAddress,
+      specEntries,
+      networkConfig
+    );
+
+    return {
+      name: `Stellar Asset Contract ${contractAddress.slice(0, 8)}...`,
+      ecosystem: 'stellar',
+      functions,
+      metadata: {
+        specEntries,
+      },
+    };
+  } catch (error) {
+    throw createSacSpecUnavailableError(contractAddress, error);
+  }
+}
+
+/** SDK 16 message for a missing instance; the only SDK text the adapter matches on. */
+const SDK_MISSING_INSTANCE_TEXT = 'contract instance';
+
+/**
+ * Creates the SDK's generic contract client. Detection has already confirmed the
+ * contract exists, so a 404 here normally means its Wasm is missing; the instance
+ * text only separates the two 404s in a race or a mixed-RPC setup.
+ */
+async function createContractClient(
+  contractAddress: string,
+  networkConfig: StellarNetworkConfig
+): Promise<StellarSdk.contract.Client> {
+  try {
+    return await StellarSdk.contract.Client.from({
+      contractId: contractAddress,
+      networkPassphrase: networkConfig.networkPassphrase,
+      rpcUrl: networkConfig.sorobanRpcUrl,
+    });
+  } catch (error) {
+    // SDK 16 rejects with a plain { code, message } object, not an Error.
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 404) {
+      const message = 'message' in error ? error.message : undefined;
+      const code =
+        typeof message === 'string' && message.includes(SDK_MISSING_INSTANCE_TEXT)
+          ? 'CONTRACT_NOT_FOUND'
+          : 'CONTRACT_WASM_NOT_FOUND';
+      throw createContractLoadError(code, contractAddress, networkConfig.name, error);
+    }
+    throw error;
   }
 }
 
@@ -426,13 +456,12 @@ export async function loadStellarContractWithMetadata(
       },
     };
   } catch (error) {
-    // Check if this is a network/connection error
-    const errorMessage = (error as Error).message || '';
-    // Surface Laboratory-style explicit message if Wasm is missing
-    if (errorMessage.startsWith('NO_WASM:')) {
-      // Re-throw without swallowing details so UI can show this immediately
-      throw new Error(errorMessage.replace(/^NO_WASM:\s*/, ''));
+    // Typed load errors already carry a specific, user-facing message.
+    if (error instanceof StellarContractLoadError) {
+      throw error;
     }
+    // Check if this is a network/connection error
+    const errorMessage = error instanceof Error ? error.message : '';
     if (errorMessage.includes('Failed to load contract')) {
       throw new Error(
         `Contract at ${artifacts.contractAddress} could not be loaded from the network. ` +

@@ -15,7 +15,7 @@ export type {
 
 // Re-export specific functions for backward compatibility
 export { getScValsFromArgs } from './complex-parser';
-export { valueToScVal } from './scval-converter';
+export { argsToScVals, valueToScVal } from './scval-converter';
 
 const SYSTEM_LOG_TAG = 'StellarInputParser';
 

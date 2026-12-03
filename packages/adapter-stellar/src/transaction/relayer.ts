@@ -28,7 +28,7 @@ import type {
 import { logger } from '@openzeppelin/ui-utils';
 
 import { CALLER_PLACEHOLDER } from '../access-control/actions';
-import { valueToScVal } from '../transform/input-parser';
+import { argsToScVals } from '../transform/input-parser';
 import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/connection';
 import { ExecutionStrategy } from './execution-strategy';
 import type { StellarTransactionData } from './formatter';
@@ -337,16 +337,13 @@ export class RelayerExecutionStrategy implements ExecutionStrategy {
    * Uses the same comprehensive conversion utility as the EOA execution strategy.
    */
   private convertArgsToScVal(transactionData: StellarTransactionData): ScVal[] {
-    // Use the same comprehensive conversion as EOA execution strategy
-    return transactionData.args.map((arg, index) => {
-      const argType = transactionData.argTypes[index];
-      const argSchema = transactionData.argSchema?.[index]; // Pass schema for struct field type resolution
-
-      const scVal = valueToScVal(arg, argType, argSchema);
-
-      // Convert Stellar SDK ScVal to relayer SDK ScVal format
-      return this.stellarScValToRelayerScVal(scVal);
-    });
+    // Use the same comprehensive conversion as EOA execution strategy, then convert each
+    // Stellar SDK ScVal to the relayer SDK ScVal format
+    return argsToScVals(
+      transactionData.args,
+      transactionData.argTypes,
+      transactionData.argSchema
+    ).map((scVal) => this.stellarScValToRelayerScVal(scVal));
   }
 
   /**
@@ -378,11 +375,7 @@ export class RelayerExecutionStrategy implements ExecutionStrategy {
       arg === CALLER_PLACEHOLDER ? connectedAddress : arg
     );
 
-    const scValArgs = resolvedArgs.map((arg, index) => {
-      const argType = txData.argTypes[index];
-      const argSchema = txData.argSchema?.[index];
-      return valueToScVal(arg, argType, argSchema);
-    });
+    const scValArgs = argsToScVals(resolvedArgs, txData.argTypes, txData.argSchema);
 
     transactionBuilder.addOperation(contract.call(txData.functionName, ...scValArgs));
 

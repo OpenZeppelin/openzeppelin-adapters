@@ -15,6 +15,30 @@ It is responsible for:
 
 ---
 
+## Requirements and Stellar Dependencies
+
+- **Node.js 22 or later.** `@stellar/stellar-sdk` 16 declares `engines.node >=22.0.0`; older Node versions warn at install and fail at runtime.
+- **`@stellar/stellar-sdk` `^16.4.1`.** Decodes contract specs of any size (the old 50-item cap on enum, union and error cases is gone) and reads protocol 30 XDR. If your app pins its own SDK, raise the pin to `^16.4.1` or drop it: with `getStellarViteConfig()` the browser bundle still runs the adapter's copy, but TypeScript and any Node-side code that imports the SDK directly would see the older one.
+- **`@creit.tech/stellar-wallets-kit` `^1.9.5`** and **`@stellar/stellar-base` `^14.1.0`.** The adapter never imports `stellar-base`; it is declared only to satisfy the wallet kit's peer dependency, which SDK 16 no longer brings. Only strings (transaction XDR) cross the wallet kit boundary.
+- **Stricter value encoding.** SDK 16 rejects integer inputs SDK 14 silently mis-encoded (for example `"123abc"` as `u32`, or a value past the 64-bit range) and encodes `"0x10"` as 16. An argument the SDK rejects fails with a message that names it: `Invalid value for argument 2 ("amount", U64): …`.
+
+Apps exported from UI Builder get the same versions through `src/config.ts`. See the package `CHANGELOG.md` for migration notes per release.
+
+### Contract loading errors
+
+A contract that cannot be loaded rejects with an `Error` whose `message` is ready to show and whose `code` says why:
+
+| `code`                      | When                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `CONTRACT_NOT_FOUND`        | No contract with this ID on the selected network                          |
+| `CONTRACT_WASM_NOT_FOUND`   | The contract exists, but its Wasm is not available from the network       |
+| `CONTRACT_TYPE_UNAVAILABLE` | The contract could not be read from the RPC endpoint                      |
+| `SAC_SPEC_UNAVAILABLE`      | The contract is a Stellar Asset Contract and its spec could not be loaded |
+
+Read `code` from the error object; the error classes are not exported. Other failures keep the `Failed to load contract: …` message.
+
+---
+
 ## Transaction Execution
 
 The Stellar adapter uses an execution strategy pattern similar to the EVM adapter to handle transaction submissions.
@@ -177,8 +201,8 @@ adapter-stellar/
 **Consumers should use `ecosystemDefinition.createRuntime`** with a `ProfileName` and a `StellarNetworkConfig`. That returns an `EcosystemRuntime` whose optional fields (`wallet`, `query`, `accessControl`, …) depend on the profile.
 
 ```typescript
-import type { ProfileName } from '@openzeppelin/ui-types';
 import { ecosystemDefinition, stellarTestnet } from '@openzeppelin/adapter-stellar';
+import type { ProfileName } from '@openzeppelin/ui-types';
 
 const profile: ProfileName = 'composer';
 const networkConfig = stellarTestnet; // or stellarPublic
@@ -260,6 +284,8 @@ The adapter fully supports Stellar Asset Contracts (SACs), which are special con
 2. **Specification Loading**: For SAC contracts, the adapter fetches the official SAC specification from GitHub
 3. **XDR Encoding**: The JSON spec is converted to XDR format using `@stellar/stellar-xdr-json`
 4. **UI Generation**: The contract-loading / schema pipeline generates the same UI fields as regular WASM contracts
+
+A detected SAC loads only from this spec. If detection or the spec load fails, the load fails with a typed error; it never falls back to the Stellar SDK's generic client, which would serve the SDK's embedded, older SAC interface without an error.
 
 ### Technical Implementation Details
 
