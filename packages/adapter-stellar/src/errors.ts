@@ -61,9 +61,14 @@ export class StellarArgumentEncodingError extends Error {
   }
 }
 
-/** The two messages the SAC spec module throws (`sac/spec-source.ts`, `sac/xdr.ts`). */
-const SAC_SPEC_FETCH_FAILED = 'Failed to load Stellar Asset Contract spec. Please try again later.';
-const SAC_SPEC_PROCESSING_FAILED = 'Failed to process SAC spec.';
+/**
+ * The two messages the SAC spec modules throw: a failed fetch (`sac/spec-source.ts`) and a
+ * failed encode (`sac/xdr.ts`). They import them from here, so the comparison in
+ * `createSacSpecUnavailableError` always matches the text they throw.
+ */
+export const SAC_SPEC_FETCH_FAILED =
+  'Failed to load Stellar Asset Contract spec. Please try again later.';
+export const SAC_SPEC_PROCESSING_FAILED = 'Failed to process SAC spec.';
 
 type NetworkLoadErrorCode = Exclude<StellarContractLoadErrorCode, 'SAC_SPEC_UNAVAILABLE'>;
 

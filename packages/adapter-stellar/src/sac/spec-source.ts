@@ -1,4 +1,4 @@
-import { describeError } from '../errors';
+import { describeError, SAC_SPEC_FETCH_FAILED } from '../errors';
 
 /**
  * The spec is pinned to a full commit hash, never a branch, so an upstream change cannot change
@@ -12,12 +12,6 @@ export const DEFAULT_SPEC = {
   path: '4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea',
   file: 'stellar-asset-spec.json',
 };
-
-/**
- * User-facing message for a failed spec fetch. `createSacSpecUnavailableError` in `src/errors.ts`
- * picks the user message by comparing against this exact text, so the two must stay identical.
- */
-const SAC_SPEC_FETCH_FAILED = 'Failed to load Stellar Asset Contract spec. Please try again later.';
 
 export interface SacSpecSourceConfig {
   repo?: string;
@@ -46,7 +40,7 @@ export async function fetchSacSpecJson(cfg: SacSpecSourceConfig = {}): Promise<s
   } catch (error) {
     throw fetchFailed(url, describeError(error), { cause: error });
   }
-  // A non-2xx body is never read as a spec (SF-2 INV-3).
+  // A non-2xx body is never read as a spec.
   if (!res.ok) {
     throw fetchFailed(url, `HTTP ${res.status}`);
   }
@@ -59,7 +53,7 @@ export async function fetchSacSpecJson(cfg: SacSpecSourceConfig = {}): Promise<s
 
 /**
  * Builds the fetch error: the fixed user message, with `GET <url> failed: <reason>` on `cause`
- * and the original rejection, when there was one, on that error's own `cause` (SF-2 INV-9).
+ * and the original rejection, when there was one, on that error's own `cause`.
  */
 function fetchFailed(url: string, reason: string, original: { cause?: unknown } = {}): Error {
   const detail = Object.assign(new Error(`GET ${url} failed: ${reason}`), original);

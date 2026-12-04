@@ -181,16 +181,8 @@ export function convertStructToScVal(
 
           // Laboratory pattern: [keyType, valueType] for each map entry
           mapTypeHints[keyString] = [
-            Array.isArray(keyScValType)
-              ? keyScValType[0]
-              : keyScValType === MAP_SPECIAL_TYPE_HINT
-                ? 'symbol'
-                : keyScValType,
-            Array.isArray(valueScValType)
-              ? valueScValType[0]
-              : valueScValType === MAP_SPECIAL_TYPE_HINT
-                ? 'bytes'
-                : valueScValType,
+            keyScValType === MAP_SPECIAL_TYPE_HINT ? 'symbol' : keyScValType,
+            valueScValType === MAP_SPECIAL_TYPE_HINT ? 'bytes' : valueScValType,
           ];
         });
 
@@ -215,7 +207,7 @@ export function convertStructToScVal(
           // Use exact type from schema for non-Map fields
           const scValType = convertStellarTypeToScValType(fieldType);
           if (scValType !== MAP_SPECIAL_TYPE_HINT) {
-            typeHints[fieldName] = ['symbol', Array.isArray(scValType) ? scValType[0] : scValType];
+            typeHints[fieldName] = ['symbol', scValType];
           }
         }
       }

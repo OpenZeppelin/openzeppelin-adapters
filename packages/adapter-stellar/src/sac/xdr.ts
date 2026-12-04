@@ -2,6 +2,8 @@ import { xdr } from '@stellar/stellar-sdk';
 import stellarXdrJsonPackage from '@stellar/stellar-xdr-json/package.json' with { type: 'json' };
 import { parse, stringify } from 'lossless-json';
 
+import { SAC_SPEC_PROCESSING_FAILED } from '../errors';
+
 /**
  * CDN URL for the stellar-xdr-json WASM module.
  *
@@ -21,7 +23,7 @@ import { parse, stringify } from 'lossless-json';
  * Trade-off: Requires internet connection for SAC contracts, but this is acceptable since
  * SAC specs are already fetched from GitHub anyway.
  */
-// SF-2 INV-5: the version comes only from the installed package, the same one the dynamic import
+// The version comes only from the installed package, the same one the dynamic import
 // below loads its JS glue from, so the WASM always matches the glue. No literal fallback: it could
 // only ever disagree with the install. The built `dist` keeps this JSON import external, so the
 // consumer's installed version is read at run time, not baked in at build.
@@ -55,8 +57,7 @@ export async function ensureXdrJsonInitialized(): Promise<void> {
     initialized = true;
   } catch (error) {
     // Not logged here: the loader logs the failure once. The CDN URL is in the message and the
-    // original error on `cause` (SF-2 INV-9, INV-12). `initialized` stays false, so the next SAC
-    // load tries again (SF-2 INV-11).
+    // original error on `cause`. `initialized` stays false, so the next SAC load tries again.
     throw Object.assign(
       new Error(`Could not initialize @stellar/stellar-xdr-json from ${CDN_WASM_URL}`),
       { cause: error }
@@ -67,7 +68,7 @@ export async function ensureXdrJsonInitialized(): Promise<void> {
 /**
  * Converts the SAC JSON spec content into Base64 XDR entries for ScSpecEntry[].
  *
- * All or nothing (SF-2 INV-3): returns one entry per spec entry, in order, or throws
+ * All or nothing: returns one entry per spec entry, in order, or throws
  * `Failed to process SAC spec.` with the parser's or encoder's error on `cause`. A spec that is
  * not a JSON array, or is an empty one, is a failure, never a SAC with no functions.
  */
@@ -95,7 +96,7 @@ export async function encodeSacSpecEntries(jsonString: string): Promise<string[]
     return result;
   } catch (error) {
     // Not logged here: the loader logs the failure once, with this error and its `cause`.
-    throw Object.assign(new Error('Failed to process SAC spec.'), { cause: error });
+    throw Object.assign(new Error(SAC_SPEC_PROCESSING_FAILED), { cause: error });
   }
 }
 
