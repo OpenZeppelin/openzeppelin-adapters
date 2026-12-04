@@ -51,37 +51,80 @@ function findSdkPackage(
 }
 
 /**
- * The file the alias points at: the SDK's ESM entry as its own manifest declares it
- * (`exports['.'].import`), when that is a string naming an existing file inside the
- * package; otherwise the CommonJS entry. Never throws on the manifest's content.
+ * The file an `exports` entry declares for the `import` condition, when that is a string naming
+ * an existing file inside the package; otherwise undefined.
  */
-function resolveStellarSdkAliasTarget(cjsEntry: string): string {
-  const pkg = findSdkPackage(cjsEntry);
-  if (!pkg) return cjsEntry;
-
-  const { exports } = pkg.manifest;
-  const rootExport =
-    typeof exports === 'object' && exports !== null && '.' in exports ? exports['.'] : undefined;
+function declaredEsmFile(pkgDir: string, exportEntry: unknown): string | undefined {
   const importEntry =
-    typeof rootExport === 'object' && rootExport !== null && 'import' in rootExport
-      ? rootExport.import
+    typeof exportEntry === 'object' && exportEntry !== null && 'import' in exportEntry
+      ? exportEntry.import
       : undefined;
-  if (typeof importEntry !== 'string') return cjsEntry;
+  if (typeof importEntry !== 'string') return undefined;
 
-  const target = path.resolve(pkg.dir, importEntry);
-  const relative = path.relative(pkg.dir, target);
+  const target = path.resolve(pkgDir, importEntry);
+  const relative = path.relative(pkgDir, target);
   const insidePackage = relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
-  return insidePackage && existsSync(target) ? target : cjsEntry;
+  return insidePackage && existsSync(target) ? target : undefined;
 }
 
-const STELLAR_SDK_ALIAS_TARGET = resolveStellarSdkAliasTarget(STELLAR_SDK_CJS_ENTRY);
+/** What Node resolves for an SDK specifier from the adapter, or undefined when it cannot. */
+function requireResolveOrUndefined(specifier: string): string | undefined {
+  try {
+    return require.resolve(specifier);
+  } catch {
+    // A subpath Node cannot resolve either gets no alias entry of its own.
+    return undefined;
+  }
+}
+
+/**
+ * The `resolve.alias` entries that pin every `@stellar/stellar-sdk` import to the adapter's own
+ * copy. Never throws on the manifest's content.
+ *
+ * A string key in a Vite alias matches the module and every `<module>/…` id, and the first
+ * matching entry wins. A key for the package root alone would therefore turn
+ * `@stellar/stellar-sdk/contract` into `<root entry>/contract`, which does not exist. So every
+ * subpath the SDK exports gets its own key, mapped to that subpath's ESM file (its CommonJS
+ * entry as fallback), and the keys go longest first: `…/axios/contract` before `…/axios`, and
+ * the root last.
+ *
+ * Root: the file `exports['.'].import` declares, otherwise the CommonJS entry. Subpaths with a
+ * `*` pattern have no fixed target and are left out (SDK 16 exports none).
+ */
+function buildStellarSdkAliases(cjsEntry: string): Record<string, string> {
+  const pkg = findSdkPackage(cjsEntry);
+  if (!pkg) return { [STELLAR_SDK_PACKAGE_NAME]: cjsEntry };
+
+  const { exports } = pkg.manifest;
+  const exportMap: Record<string, unknown> =
+    typeof exports === 'object' && exports !== null && !Array.isArray(exports)
+      ? (exports as Record<string, unknown>)
+      : {};
+
+  const subpathAliases: Array<[string, string]> = [];
+  for (const [subpath, exportEntry] of Object.entries(exportMap)) {
+    if (!subpath.startsWith('./') || subpath.includes('*')) continue;
+    const specifier = `${STELLAR_SDK_PACKAGE_NAME}/${subpath.slice(2)}`;
+    const target = declaredEsmFile(pkg.dir, exportEntry) ?? requireResolveOrUndefined(specifier);
+    if (target) subpathAliases.push([specifier, target]);
+  }
+  // Longest first: a key can only capture ids longer than itself.
+  subpathAliases.sort(([a], [b]) => b.length - a.length);
+
+  return {
+    ...Object.fromEntries(subpathAliases),
+    [STELLAR_SDK_PACKAGE_NAME]: declaredEsmFile(pkg.dir, exportMap['.']) ?? cjsEntry,
+  };
+}
+
+const STELLAR_SDK_ALIASES = buildStellarSdkAliases(STELLAR_SDK_CJS_ENTRY);
 
 /**
  * Returns the Vite configuration required for Stellar adapter compatibility.
  *
  * The fragment carries three things, and an app needs all of them:
- * - `resolve.alias`: points `@stellar/stellar-sdk` at the adapter's own SDK copy, so the
- *   adapter never runs on an older SDK installed at the app root.
+ * - `resolve.alias`: points `@stellar/stellar-sdk` and each of its exported subpaths at the
+ *   adapter's own SDK copy, so the adapter never runs on an older SDK installed at the app root.
  * - `resolve.dedupe`: one instance of the SDK and of the wallets kit.
  * - `optimizeDeps.include`: pre-bundling of the CommonJS dependencies during dev.
  *
@@ -113,12 +156,11 @@ export function getStellarViteConfig(): UserConfig {
     plugins: [],
 
     resolve: {
-      alias: {
-        // An absolute path into the adapter's own SDK copy. It wins over an app's own
-        // SDK pin, so the adapter never runs on an older SDK (on 14 the 50-item spec
-        // cap would return silently). The ESM entry lets the bundler tree-shake it.
-        '@stellar/stellar-sdk': STELLAR_SDK_ALIAS_TARGET,
-      },
+      // Absolute paths into the adapter's own SDK copy. They win over an app's own SDK
+      // pin, so the adapter never runs on an older SDK (on 14 the 50-item spec cap would
+      // return silently). ESM entries let the bundler tree-shake it. A copy, so a caller
+      // that mutates the fragment cannot change the next call's.
+      alias: { ...STELLAR_SDK_ALIASES },
       // Module Deduplication
       // Ensure singleton instances of shared dependencies
       dedupe: [

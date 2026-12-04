@@ -21,7 +21,6 @@ It is responsible for:
 - **`@stellar/stellar-sdk` `^16.4.1`.** Decodes contract specs of any size (the old 50-item cap on enum, union and error cases is gone) and reads protocol 30 XDR. If your app pins its own SDK, raise the pin to `^16.4.1` or drop it: with `getStellarViteConfig()` the browser bundle still runs the adapter's copy, but TypeScript and any Node-side code that imports the SDK directly would see the older one.
 - **`@creit.tech/stellar-wallets-kit` `^1.9.5`** and **`@stellar/stellar-base` `^14.1.0`.** The adapter never imports `stellar-base`; it is declared only to satisfy the wallet kit's peer dependency, which SDK 16 no longer brings. Only strings (transaction XDR) cross the wallet kit boundary.
 - **Stricter value encoding.** SDK 16 rejects integer inputs SDK 14 silently mis-encoded (for example `"123abc"` as `u32`, or a value past the 64-bit range) and encodes `"0x10"` as 16. An argument the SDK rejects fails with a message that names it: `Invalid value for argument 2 ("amount", U64): …`.
-
 - **Muxed contract addresses (`W…`) are not supported.** One typed into a form is refused with `Invalid Stellar address format: W…`. They need SDK 17.
 
 Apps exported from UI Builder get the same versions through `src/config.ts`, so an exported app also needs Node.js 22 or later.
@@ -94,7 +93,7 @@ export default defineOpenZeppelinAdapterViteConfig({
 });
 ```
 
-The fragment (`getStellarViteConfig()` from `@openzeppelin/adapter-stellar/vite-config`) aliases `@stellar/stellar-sdk` to the adapter's own SDK copy, through the SDK's ES module entry. This is what keeps the adapter on SDK 16 in the browser when the app root still has an older SDK. Without the alias the adapter would run on that older SDK, and contracts with large specs would fail to load again.
+The fragment (`getStellarViteConfig()` from `@openzeppelin/adapter-stellar/vite-config`) aliases `@stellar/stellar-sdk` to the adapter's own SDK copy, through the SDK's ES module entry. Each subpath the SDK exports (`@stellar/stellar-sdk/contract`, `/rpc`, `/base`, `/axios` and the rest) gets its own entry, pointing at that subpath's ES module file in the same copy, so subpath imports keep building and use the same SDK. The alias applies to the whole app, its own SDK imports included, unless the app's Vite config aliases those modules itself. This is what keeps the adapter on SDK 16 in the browser when the app root still has an older SDK. Without the alias the adapter would run on that older SDK, and contracts with large specs would fail to load again.
 
 **Type-checking: write the Vite config as an ES module.** The `vite-config` entry is ESM-only for type-checking. Its declarations import `UserConfig` from `vite`, and Vite publishes its types as ES modules only. A CommonJS file that imports `@openzeppelin/adapter-stellar/vite-config` and type-checks with `"module": "node16"` or `"node18"` (or `"nodenext"` before TypeScript 5.8) and `skipLibCheck: false` gets `TS1479` in `dist/vite-config.d.cts`. The same happens with `@openzeppelin/adapters-vite` and the other adapters' `vite-config` entries. Run-time behavior is not affected. To avoid the error, use `vite.config.mts`, or `vite.config.ts` in a package with `"type": "module"`, or set `skipLibCheck: true`.
 

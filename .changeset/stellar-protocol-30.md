@@ -30,7 +30,9 @@ major release because of what it requires from the app around it.
    (16.0.0), if you use it. Its peer range on this adapter moves to the 7.x line, and it is the
    first version that passes this adapter's `@stellar/stellar-sdk` alias on to your app. Earlier
    versions drop the alias, so with an older SDK pinned at your app root the adapter would run on
-   that SDK in the browser. Nothing changes in how you call it.
+   that SDK in the browser. The functions you call are the same, but your whole app, its own
+   `@stellar/stellar-sdk` imports and their subpaths included, now builds against the adapter's
+   SDK copy; see the `adapters-vite` 16.0.0 changelog.
 5. **Re-test what the sections below describe:** inputs that pass numbers as strings, code that
    reads contract loading errors, wallet signing, including hardware wallets, and saved UI Builder
    forms for the `approve` function of a Stellar Asset Contract.
@@ -132,8 +134,13 @@ is logged once, with the URL that failed on the error's `cause`; the separate
 
 `getStellarViteConfig()` returns the same shape. Its `@stellar/stellar-sdk` alias now points at
 the SDK's ES module entry inside the adapter's own SDK copy, with the CommonJS entry as the
-fallback. The alias is what keeps the adapter on SDK 16 in the browser when the app root still
-has an older SDK. Keep using the fragment, directly or through `@openzeppelin/adapters-vite`
+fallback. The alias also has one entry for each subpath the SDK exports (`@stellar/stellar-sdk/contract`,
+`/rpc`, `/base`, `/axios` and the rest), each pointing at that subpath's ES module file in the
+same copy, so subpath imports such as the ones `stellar contract bindings typescript` generates
+keep building and use the same SDK. The alias is what keeps the adapter on SDK 16 in the browser
+when the app root still has an older SDK. It applies to the whole app: your own imports of
+`@stellar/stellar-sdk` and its subpaths also get the adapter's copy, unless your Vite config
+aliases them itself. Keep using the fragment, directly or through `@openzeppelin/adapters-vite`
 16.0.0 or later; earlier versions of `adapters-vite` drop the alias.
 
 The `vite-config` entry is ESM-only for type-checking. Its declarations import Vite's types,
