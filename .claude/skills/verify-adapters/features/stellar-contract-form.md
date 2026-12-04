@@ -18,19 +18,17 @@ is gated on.
 
 - Step 1: `Stellar` → `Stellar Testnet`.
 - Step 2 `Load Contract`: type into `Contract ID` (placeholder `C...`).
-- Step 3: choose a function; step 4: `Preview Form`. The step pills (`Step 3: ...`) go back.
+- Step 3: choose a function; step 4: `Preview Form`. The step pills are labels only; the wizard's `Back` goes back. Preview mode carries over to the next function picked, so leave it with `Back to Editor` first.
 
 ## Driving it with drive.sh
 
-Status: **known-failing** at step `load-contract` for all three journeys (run
-`20261203-160900`, SF-3 Code Draft of 006). The browser could not reach Soroban RPC
-(`RPC Provider Unavailable / Connection timeout after 5000ms`; Chromium held by the local
-firewall, see the README Gotcha). Steps `open-builder` and `select-stellar-testnet` passed.
-The run also showed that in UI Builder the adapter is served SDK 14.6.1 instead of its own
-16.4.1 (see Gotchas, "Which SDK the adapter runs on"); until that is fixed a pass of
-`stellar-contract-form-large-enum` is not expected with the consumer's SDK 14 pin. Function
-lists and previews: **UNPROVEN**; the display names and field labels below come from the
-contracts' specs and UI Builder's source.
+Status: **proven (20261204-015337 `adapter`; 20261204-015311 and 20261204-013233 `keep`)**,
+SF-3 Tests of 006, on HEAD `d06ed43`. All three journeys pass in both SDK pin modes. SAC:
+writable list includes `Trust`; `approve` previews `From`, `Spender`, `Amount`,
+`Live Until Ledger`; `transfer`'s `to` accepts `G…` and `M…` (a diagnostic run also showed an
+invalid value is refused, so the check can see a refusal). The Contract State panel shows an
+error for the native asset's `admin()` (`HostError: Error(Storage, MissingValue)`): expected,
+the native SAC has no admin. Earlier: run `20261203-160900` failed at `load-contract` (firewall).
 
 Preconditions:
 
@@ -56,4 +54,4 @@ Preconditions:
 - **Asset contract spec failures (history, and what one looks like now).** A Stellar Asset Contract has no Wasm, so adapter-stellar fetches its spec from `stellar/stellar-asset-contract-spec` (`src/sac/spec-source.ts`) and encodes it with `@stellar/stellar-xdr-json` (`src/sac/xdr.ts`). Until 6.0.2 the spec was fetched from `main`; when upstream moved it to protocol 30 (commit `4f08d14`, 2026-11-06), encoder v23 failed with ``missing field `type_` `` and every asset contract failed to load. 6.0.2 pinned the last compatible commit; 7.0.0 pins `4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea` with encoder `^30`, so the asset contract shows the protocol 30 interface (`trust` in the function list, `approve` asks for `live_until_ledger`). If the spec or the encoder's WASM (from `unpkg.com`) cannot be loaded now, the load fails with code `SAC_SPEC_UNAVAILABLE` and `Failed to load Stellar Asset Contract spec. Please try again later.` (spec fetch) or `Failed to process SAC spec.` (anything after it), and the console shows one `[stellar:contract-load]` error line whose `cause` names the URL that failed. A GitHub or unpkg outage is external; any other failure on the pinned spec is an adapter bug. Do not switch the journey to another contract to hide it.
 - Stellar testnet is reset periodically; uploaded custom contracts disappear, the native asset contract id stays the same.
 - Spec loading depends on the testnet Soroban RPC; an RPC outage shows `Contract Loading Error`. Report as external.
-- **Which SDK the adapter runs on.** Run `20261203-160900` (UI Builder clone with its own `@stellar/stellar-sdk ^14.6.1` pin) served adapter-stellar's `dist/contract-loading-*.mjs` with `import ... from "/node_modules/.vite/deps/@stellar_stellar-sdk.js"`, a pre-bundle of `@stellar/stellar-sdk@14.6.1`. Cause: `@openzeppelin/adapters-vite` merges each adapter's Vite fragment without its `resolve.alias`, so adapter-stellar's alias to its own SDK 16 never reaches the app (being fixed as an SF-1 revision of initiative 006). Check it on any run: fetch an adapter module from the dev server and follow its `@stellar_stellar-sdk.js` import, or read `node_modules/.vite/deps/_metadata.json` in the app; its `src` names the SDK version. A `cause: AxiosError` on a Stellar load error is another sign of SDK 14 (16 uses `fetch`). To test a consumer that moved its pin, launch with `VERIFY_STELLAR_SDK_PIN=adapter` (see SKILL.md).
+- **Which SDK the adapter runs on.** Run `20261203-160900` (UI Builder clone with its own `@stellar/stellar-sdk ^14.6.1` pin) served adapter-stellar's `dist/contract-loading-*.mjs` with `import ... from "/node_modules/.vite/deps/@stellar_stellar-sdk.js"`, a pre-bundle of `@stellar/stellar-sdk@14.6.1`. Cause: `@openzeppelin/adapters-vite` merges each adapter's Vite fragment without its `resolve.alias`, so adapter-stellar's alias to its own SDK 16 never reached the app. Fixed in `adapters-vite` (`7be35a7`, `88e1db4`): since then the served pre-bundle is SDK 16.4.1 in both pin modes (runs 20261204-015337 and 20261204-013233). Check it on any run: fetch an adapter module from the dev server and follow its `@stellar_stellar-sdk.js` import, or read `node_modules/.vite/deps/_metadata.json` in the app; its `src` names the SDK version. A `cause: AxiosError` on a Stellar load error is another sign of SDK 14 (16 uses `fetch`). To test a consumer that moved its pin, launch with `VERIFY_STELLAR_SDK_PIN=adapter` (see SKILL.md).

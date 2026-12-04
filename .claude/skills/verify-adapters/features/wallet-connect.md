@@ -18,7 +18,7 @@ connect UI and connector discovery.
 
 ## Driving it with drive.sh
 
-Status: **proven (20261203-160900)**: `wallet-connect-dialog` passed all six steps. EVM
+Status: **proven (20261203-160900; again 20261204-015337 `adapter` and 20261204-013233 `keep`)**: `wallet-connect-dialog` passed all six steps. EVM
 dialog: `Select a wallet provider to connect with this application.` with `Safe`. Stellar
 dialog: the same sentence, then `Albedo`, `Freighter`, `Rabet`, `xBull`, `LOBSTR`,
 `Hana Wallet`, `HOT Wallet`, `Klever Wallet` (`facts.evmDialog`, `facts.stellarDialog`).

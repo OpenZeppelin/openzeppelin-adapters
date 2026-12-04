@@ -20,7 +20,7 @@ and `access-control/*`. Runs against a disposable Role Manager clone (`VERIFY_CO
 
 ## Driving it with drive.sh
 
-Status: **UNPROVEN** past step `select-stellar-testnet` (run `20261203-162318`, see Gotchas). Steps `open-role-manager`, `open-add-contract` and `select-stellar-testnet` passed; `add-contract` stopped at `Failed to load contract schema` because the browser could not reach Soroban RPC (local firewall). The texts for the later steps come from Role Manager's source.
+Status: **proven (20261204-015029 `adapter`, 20261204-014932 `keep`)**, SF-3 Tests of 006. Every step passed: the contract is added (AccessControl, Ownable, two-step ownership and admin, enumerable roles), selected through the sidebar network, the dashboard shows 7 roles and 6 authorized accounts, the roles page lists Owner, Contract Admin and the enumerable roles, and the `Assign` dialog opens and fills, stopping at `Wallet Disconnected` before signing.
 
 Preconditions:
 
@@ -39,6 +39,8 @@ Preconditions:
 - **Two consumers at once.** UI Builder (`5179`, `.verify-work/run/`) and Role Manager (`5181`, `.verify-work/run-role-manager/`) can run side by side. Every script acts on the consumer `VERIFY_CONSUMER` names (default `ui-builder`), so pass it to `doctor.sh`, `drive.sh` and `cleanup.sh` too.
 - **Role Manager pins pnpm 11.29.0** (`packageManager`). `pnpm exec vite` re-executed pnpm and left the server outside the recorded process group, so `launch.sh` runs the app's own `node_modules/.bin/vite`.
 - **The sidebar menu item `Add new contract` animates in** and Playwright found it never stable; the journey uses the empty dashboard's `Add Contract` button.
+- **The wallet UI remounts once at start.** Role Manager's `WalletStateProvider` remounts its wallet UI tree after the default EVM runtime configures (`App.tsx`), which resets the dashboard and closes an `Add Contract` dialog opened just before. The journey lets the dialog settle and reopens it (fact `addContractDialogReopened`) (run `20261204-013954`).
+- **The empty dashboard's `Add Contract` does not select the new contract.** Only the sidebar's dialog passes `onContractAdded` (`Sidebar.tsx`). The journey selects it by switching the sidebar network to `Stellar Testnet`; contracts are listed per network and the first is auto-selected (run `20261204-014405`).
 - **Ecosystem choices are menu items**, not options: `getByRole('menuitem', { name: 'Stellar' })`.
 - The `Mainnet networks are disabled on this hosted Role Manager` notice is expected (hosted policy); testnets stay available.
 - A firewall that holds Chromium shows up here as `Failed to load contract schema`, with `[stellar:contract-load] ... CONTRACT_TYPE_UNAVAILABLE` and `ERR_CONNECTION_RESET` in `console.log`. See the README Gotcha.

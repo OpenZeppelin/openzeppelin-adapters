@@ -72,25 +72,24 @@ Update a status whenever a run changes it.
   `stellar-contract-form` (asset contract `CDLZ…CYSC`: `trust`, `approve` with
   `live_until_ledger`, `transfer` with a muxed `to`), `stellar-contract-form-wasm`
   (`CA43…GIFH`) and `stellar-contract-form-large-enum` (`CAVZ…FCKYP`, 66-case enum).
-  **known-failing** at step `load-contract` (run 20261203-160900): Chromium could not reach
-  Soroban RPC (firewall, see Gotchas). The same run found the adapter served SDK 14.6.1 in
-  UI Builder (feature Gotchas). Function lists and previews: **UNPROVEN**.
+  **proven (20261204-015337 `adapter`, 20261204-015311 and 20261204-013233 `keep`)** for all
+  three: loads, function lists and form previews, `trust` listed, `approve` with
+  `Live Until Ledger`, `transfer` `to` accepting `G…` and `M…`.
 - [Export app](./export-app.md): export a zip whose wallet config file the adapter
   generates, and (Stellar) whose `package.json` carries the adapter's Stellar dependency
   ranges. `export-evm-rainbowkit`: **known-failing** at step `select-rainbowkit` (run
   20261202-044610, pre-existing UI Builder crash, see the feature's Gotchas).
-  `export-stellar-wallets-kit`: **known-failing** at step `load-contract` (run
-  20261203-160900, same firewall failure); never run to a pass.
+  `export-stellar-wallets-kit`: **proven (20261204-015337 `adapter`, 20261204-013233
+  `keep`)**.
 - [Wallet connect](./wallet-connect.md): the adapter's Connect Wallet dialog for EVM and
-  Stellar. **proven (20261203-160900)** for `connect-dialog-evm` and
+  Stellar. **proven (20261203-160900, again 20261204-015337 and 20261204-013233)** for `connect-dialog-evm` and
   `connect-dialog-stellar` (`wallet-connect-dialog`: the Stellar dialog lists Albedo,
   Freighter, Rabet, xBull, LOBSTR, Hana, HOT and Klever). `connect-account`: no journey
   (needs a wallet).
 - [Role Manager access control (Stellar)](./role-manager-access-control.md): add a Stellar
   access-control contract to Role Manager, read owner, admin and roles, open an `Assign`
-  dialog up to signing. Consumer `role-manager`. **UNPROVEN** past step
-  `select-stellar-testnet` (run 20261203-162318): the add stopped at `Failed to load
-contract schema` for the same firewall reason.
+  dialog up to signing. Consumer `role-manager`. **proven (20261204-015029 `adapter`,
+  20261204-014932 `keep`)** through every step, stopping before signing.
 
 ## Not covered by UI Builder
 
