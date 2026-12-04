@@ -7,6 +7,8 @@
  * root has another SDK installed.
  * INV-27: with the real fragments, the merged alias is exactly the shared entries plus every
  * fragment's entries.
+ * SDK subpaths (`@stellar/stellar-sdk/contract` and the rest) build through the merged config and
+ * resolve into the same adapter copy; with only the root key they fail the build.
  *
  * Nothing is mocked. The adapter packages are the workspace's built ones (their `dist`), as
  * an app would import them; CI builds before it tests. The app-root SDK is a stand-in package
@@ -50,7 +52,12 @@ afterAll(() => {
  * Worked out independently of the fragment: the SDK that adapter-stellar itself resolves,
  * and the ESM entry its own manifest declares.
  */
-function adapterSdk(): { dir: string; version: string; esmEntry: string } {
+function adapterSdk(): {
+  dir: string;
+  version: string;
+  esmEntry: string;
+  aliases: Record<string, string>;
+} {
   const stellarDir = realpathSync(
     path.join(PKG_DIR, 'node_modules', '@openzeppelin', 'adapter-stellar')
   );
@@ -61,18 +68,30 @@ function adapterSdk(): { dir: string; version: string; esmEntry: string } {
     version: string;
     exports: Record<string, { import: string }>;
   };
+  // One key per exported subpath, each to its declared ESM file; the root is ".".
+  const aliases = Object.fromEntries(
+    Object.entries(manifest.exports).map(([subpath, entry]) => [
+      subpath === '.' ? SDK : `${SDK}/${subpath.slice(2)}`,
+      path.resolve(dir, entry.import),
+    ])
+  );
   return {
     dir,
     version: manifest.version,
     esmEntry: path.resolve(dir, manifest.exports['.'].import),
+    aliases,
   };
 }
 
 const ADAPTER_SDK = adapterSdk();
 
-function sdkAlias(config: UserConfig): unknown {
+function sdkAliasFor(config: UserConfig, find: string): unknown {
   const alias = config.resolve?.alias;
-  return alias && !Array.isArray(alias) ? Reflect.get(alias, SDK) : undefined;
+  return alias && !Array.isArray(alias) ? Reflect.get(alias, find) : undefined;
+}
+
+function sdkAlias(config: UserConfig): unknown {
+  return sdkAliasFor(config, SDK);
 }
 
 describe('INV-25: the real Stellar fragment through the real merge', () => {
@@ -81,10 +100,22 @@ describe('INV-25: the real Stellar fragment through the real merge', () => {
     expect(existsSync(ADAPTER_SDK.esmEntry)).toBe(true);
   });
 
-  it('INV-25: loadOpenZeppelinAdapterViteConfig aliases the SDK to the adapter copy’s exports["."].import', async () => {
+  it('INV-25: loadOpenZeppelinAdapterViteConfig aliases the SDK and each exported subpath to the adapter copy’s ESM files', async () => {
     const config = await loadOpenZeppelinAdapterViteConfig({ ecosystems: ['stellar'] });
 
-    expect(config.resolve.alias).toEqual({ ...RELAYER_ALIAS, [SDK]: ADAPTER_SDK.esmEntry });
+    expect(config.resolve.alias).toEqual({ ...RELAYER_ALIAS, ...ADAPTER_SDK.aliases });
+    expect(config.resolve.alias?.[SDK]).toBe(ADAPTER_SDK.esmEntry);
+    expect(config.resolve.alias?.[`${SDK}/contract`]).toBe(ADAPTER_SDK.aliases[`${SDK}/contract`]);
+  });
+
+  it('subpath imports: the merge keeps the fragment’s order, so no SDK key follows a shorter one that would capture it', async () => {
+    const config = await loadOpenZeppelinAdapterViteConfig({ ecosystems: ['evm', 'stellar'] });
+    const keys = Object.keys(config.resolve.alias ?? {});
+
+    keys.forEach((key, index) => {
+      const capturedBy = keys.slice(0, index).filter((earlier) => key.startsWith(`${earlier}/`));
+      expect(capturedBy, key).toEqual([]);
+    });
   });
 
   it('INV-25: defineOpenZeppelinAdapterViteConfig, the Vitest variant and the integration all carry it next to an app alias', async () => {
@@ -218,7 +249,7 @@ describe('INV-25 (AS-8): an app built through adapters-vite gets one SDK, the ad
     const mergedAlias = merged.resolve?.alias;
     const alias = Object.fromEntries(
       Object.entries(mergedAlias && !Array.isArray(mergedAlias) ? mergedAlias : {}).filter(
-        ([find]) => find !== SDK
+        ([find]) => find !== SDK && !find.startsWith(`${SDK}/`)
       )
     );
     expect(Object.keys(alias)).toEqual(Object.keys(RELAYER_ALIAS));
@@ -246,4 +277,90 @@ describe('INV-25 (AS-8): an app built through adapters-vite gets one SDK, the ad
       await server.close();
     }
   }, 60_000);
+});
+
+describe('SDK subpath imports through the merge', () => {
+  const SUBPATH_ENTRY = [
+    "import * as sdk from '@stellar/stellar-sdk';",
+    "import { Client, Spec } from '@stellar/stellar-sdk/contract';",
+    "import { Client as AxiosClient } from '@stellar/stellar-sdk/axios/contract';",
+    'export const marker = sdk.VERSION_MARKER ?? null;',
+    'export const kinds = [typeof Client, typeof Spec, typeof AxiosClient];',
+    '',
+  ].join('\n');
+
+  function appWithSubpathImports(): { root: string; entry: string } {
+    const app = appWithOwnSdk();
+    writeFileSync(app.entry, SUBPATH_ENTRY);
+    return app;
+  }
+
+  it('production build: with the merged config, root and subpath imports build, all from the adapter’s SDK copy', async () => {
+    const { root, entry } = appWithSubpathImports();
+    const merged = await defineOpenZeppelinAdapterViteConfig({
+      ecosystems: ['evm', 'stellar'],
+      config: { resolve: { alias: { '@': '/workspace/app/src' } } },
+    });
+
+    const { code, moduleIds } = await buildApp(root, entry, merged.resolve);
+
+    expect(code).not.toContain(ROOT_SDK_MARKER);
+    const sdkModules = moduleIds.filter((id) => id.includes('/@stellar/stellar-sdk/'));
+    expect(sdkModules.filter((id) => !id.startsWith(ADAPTER_SDK.dir + path.sep))).toEqual([]);
+    for (const dir of ['lib/esm/contract', 'lib/axios/esm/contract']) {
+      const prefix = path.join(ADAPTER_SDK.dir, dir) + path.sep;
+      expect(
+        sdkModules.some((id) => id.startsWith(prefix)),
+        dir
+      ).toBe(true);
+    }
+  }, 120_000);
+
+  it('failure control: the merged config with only the root SDK key fails the subpath build', async () => {
+    const { root, entry } = appWithSubpathImports();
+    const merged = await defineOpenZeppelinAdapterViteConfig({ ecosystems: ['stellar'] });
+    const mergedAlias = merged.resolve?.alias;
+    const alias = Object.fromEntries(
+      Object.entries(mergedAlias && !Array.isArray(mergedAlias) ? mergedAlias : {}).filter(
+        ([find]) => !find.startsWith(`${SDK}/`)
+      )
+    );
+    expect(alias[SDK]).toBe(ADAPTER_SDK.esmEntry);
+
+    await expect(buildApp(root, entry, { ...merged.resolve, alias })).rejects.toThrow(
+      /index\.js\/contract/
+    );
+  }, 120_000);
+
+  it('dev server: with the merged config, a subpath import resolves to that subpath’s ESM file in the adapter’s copy', async () => {
+    const { root, entry } = appWithSubpathImports();
+    const merged = await defineOpenZeppelinAdapterViteConfig({ ecosystems: ['stellar'] });
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      resolve: merged.resolve,
+      server: { middlewareMode: true, hmr: false, ws: false },
+      optimizeDeps: { noDiscovery: true, include: [] },
+    });
+    try {
+      const resolved = await server.environments.client.pluginContainer.resolveId(
+        `${SDK}/contract`,
+        entry
+      );
+      expect(resolved?.id).toBe(ADAPTER_SDK.aliases[`${SDK}/contract`]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it('an app’s object-form alias for an SDK subpath wins over the adapter’s key for it', async () => {
+    const merged = await defineOpenZeppelinAdapterViteConfig({
+      ecosystems: ['stellar'],
+      config: { resolve: { alias: { [`${SDK}/contract`]: '/workspace/app/contract-shim.js' } } },
+    });
+
+    expect(sdkAliasFor(merged, `${SDK}/contract`)).toBe('/workspace/app/contract-shim.js');
+    expect(sdkAlias(merged)).toBe(ADAPTER_SDK.esmEntry);
+  });
 });
