@@ -120,7 +120,7 @@ Before declaring migration complete:
 ### Build Failures
 
 - Ensure `pnpm install` completed successfully
-- Check Node version: `node -v` (>= 20.19.0)
+- Check Node version: `node -v` (>= 22.13.0, the root `engines` value)
 - Run `pnpm build` locally to reproduce
 
 ### Publish Failures

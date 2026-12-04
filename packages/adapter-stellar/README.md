@@ -15,6 +15,90 @@ It is responsible for:
 
 ---
 
+## Requirements and Stellar Dependencies
+
+- **Node.js 22 or later.** `@stellar/stellar-sdk` 16 declares `engines.node >=22.0.0`; older Node versions warn at install and fail at runtime.
+- **`@stellar/stellar-sdk` `^16.4.1`.** Decodes contract specs of any size (the old 50-item cap on enum, union and error cases is gone) and reads protocol 30 XDR. If your app pins its own SDK, raise the pin to `^16.4.1` or drop it: with `getStellarViteConfig()` the browser bundle still runs the adapter's copy, but TypeScript and any Node-side code that imports the SDK directly would see the older one.
+- **`@creit.tech/stellar-wallets-kit` `^1.9.5`** and **`@stellar/stellar-base` `^14.1.0`.** The adapter never imports `stellar-base`; it is declared only to satisfy the wallet kit's peer dependency, which SDK 16 no longer brings. Only strings (transaction XDR) cross the wallet kit boundary.
+- **Stricter value encoding.** SDK 16 rejects integer inputs SDK 14 silently mis-encoded (for example `"123abc"` as `u32`, or a value past the 64-bit range) and encodes `"0x10"` as 16. An argument the SDK rejects fails with a message that names it: `Invalid value for argument 2 ("amount", U64): …`.
+- **Muxed contract addresses (`W…`) are not supported.** One typed into a form is refused with `Invalid Stellar address format: W…`. They need SDK 17.
+
+Apps exported from UI Builder get the same versions through `src/config.ts`, so an exported app also needs Node.js 22 or later.
+
+### Upgrading from 6.x
+
+No import or call changes. What changes is around the adapter:
+
+1. Run on Node.js 22 or later.
+2. If your app declares `@stellar/stellar-sdk` itself, raise it to `^16.4.1` or remove it.
+3. Keep `@creit.tech/stellar-wallets-kit` on 1.9.x. Kit 2.x is not supported.
+4. If you use `@openzeppelin/adapters-vite`, update it to 16.0.0, the major released together with adapter 7.0.0. Earlier versions drop the adapter's `@stellar/stellar-sdk` alias (see [Vite configuration](#vite-configuration) below).
+5. Re-test inputs that pass numbers as strings, any code that reads contract loading errors (the `NO_WASM:` message prefix is gone; read `code`, below), and wallet signing.
+6. Re-test saved forms for the `approve` function of a Stellar Asset Contract. They store the input `expiration_ledger`; the protocol 30 interface names it `live_until_ledger` (see [Stellar Asset Contract (SAC) Support](#stellar-asset-contract-sac-support)).
+
+The 7.0.0 entry in the package `CHANGELOG.md` has the full migration notes.
+
+### Contract loading errors
+
+A contract that cannot be loaded rejects with an `Error` whose `message` is ready to show and whose `code` says why:
+
+| `code`                      | When                                                                      |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `CONTRACT_NOT_FOUND`        | No contract with this ID on the selected network                          |
+| `CONTRACT_WASM_NOT_FOUND`   | The contract exists, but its Wasm is not available from the network       |
+| `CONTRACT_TYPE_UNAVAILABLE` | The contract could not be read from the RPC endpoint                      |
+| `SAC_SPEC_UNAVAILABLE`      | The contract is a Stellar Asset Contract and its spec could not be loaded |
+
+Read `code` from the error object; the error classes are not exported. Other failures keep the `Failed to load contract: …` message.
+
+```typescript
+import { ecosystemDefinition, stellarTestnet } from '@openzeppelin/adapter-stellar';
+
+const runtime = await ecosystemDefinition.createRuntime('composer', stellarTestnet);
+const contractLoading = runtime.contractLoading;
+if (!contractLoading) {
+  throw new Error('Contract loading capability not available for this profile');
+}
+
+try {
+  const schema = await contractLoading.loadContract(contractId);
+} catch (error) {
+  // `message` is ready to show. `code` is a plain string property; no class import needed.
+  const code = (error as { code?: unknown }).code;
+  if (code === 'CONTRACT_NOT_FOUND') {
+    // wrong ID, or the wrong network is selected
+  } else if (code === 'CONTRACT_TYPE_UNAVAILABLE') {
+    // the RPC endpoint could not be read; a retry may succeed
+  }
+  throw error;
+}
+```
+
+The adapter reads the contract's kind from the network first, and that read decides the outcome. If it fails, the load fails with `CONTRACT_TYPE_UNAVAILABLE`; nothing else is tried.
+
+### Vite configuration
+
+Apps bundled with Vite must use the adapter's Vite fragment, normally through `@openzeppelin/adapters-vite`:
+
+```ts
+import react from '@vitejs/plugin-react';
+
+import { defineOpenZeppelinAdapterViteConfig } from '@openzeppelin/adapters-vite';
+
+export default defineOpenZeppelinAdapterViteConfig({
+  ecosystems: ['stellar'],
+  config: {
+    plugins: [react()],
+  },
+});
+```
+
+The fragment (`getStellarViteConfig()` from `@openzeppelin/adapter-stellar/vite-config`) aliases `@stellar/stellar-sdk` to the adapter's own SDK copy, through the SDK's ES module entry. Each subpath the SDK exports (`@stellar/stellar-sdk/contract`, `/rpc`, `/base`, `/axios` and the rest) gets its own entry, pointing at that subpath's ES module file in the same copy, so subpath imports keep building and use the same SDK. The alias applies to the whole app, its own SDK imports included, unless the app's Vite config aliases those modules itself. This is what keeps the adapter on SDK 16 in the browser when the app root still has an older SDK. Without the alias the adapter would run on that older SDK, and contracts with large specs would fail to load again.
+
+**Type-checking: write the Vite config as an ES module.** The `vite-config` entry is ESM-only for type-checking. Its declarations import `UserConfig` from `vite`, and Vite publishes its types as ES modules only. A CommonJS file that imports `@openzeppelin/adapter-stellar/vite-config` and type-checks with `"module": "node16"` or `"node18"` (or `"nodenext"` before TypeScript 5.8) and `skipLibCheck: false` gets `TS1479` in `dist/vite-config.d.cts`. The same happens with `@openzeppelin/adapters-vite` and the other adapters' `vite-config` entries. Run-time behavior is not affected. To avoid the error, use `vite.config.mts`, or `vite.config.ts` in a package with `"type": "module"`, or set `skipLibCheck: true`.
+
+---
+
 ## Transaction Execution
 
 The Stellar adapter uses an execution strategy pattern similar to the EVM adapter to handle transaction submissions.
@@ -165,7 +249,7 @@ adapter-stellar/
 │   └── index.ts                 # ecosystemDefinition, createRuntime, networks, capabilities
 ├── package.json
 ├── tsconfig.json
-├── tsup.config.ts
+├── tsdown.config.ts
 ├── vitest.config.ts
 └── README.md
 ```
@@ -177,8 +261,8 @@ adapter-stellar/
 **Consumers should use `ecosystemDefinition.createRuntime`** with a `ProfileName` and a `StellarNetworkConfig`. That returns an `EcosystemRuntime` whose optional fields (`wallet`, `query`, `accessControl`, …) depend on the profile.
 
 ```typescript
-import type { ProfileName } from '@openzeppelin/ui-types';
 import { ecosystemDefinition, stellarTestnet } from '@openzeppelin/adapter-stellar';
+import type { ProfileName } from '@openzeppelin/ui-types';
 
 const profile: ProfileName = 'composer';
 const networkConfig = stellarTestnet; // or stellarPublic
@@ -257,9 +341,18 @@ The adapter fully supports Stellar Asset Contracts (SACs), which are special con
 ### How SAC Support Works
 
 1. **Detection**: When loading a contract, the adapter checks its executable type via RPC
-2. **Specification Loading**: For SAC contracts, the adapter fetches the official SAC specification from GitHub
-3. **XDR Encoding**: The JSON spec is converted to XDR format using `@stellar/stellar-xdr-json`
+2. **Specification Loading**: For SAC contracts, the adapter fetches the official SAC specification from [`stellar/stellar-asset-contract-spec`](https://github.com/stellar/stellar-asset-contract-spec) at a pinned commit, `4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea` (protocol 30). The pin never follows a branch, so an upstream change cannot change what the adapter loads; moving it is a reviewed change in the adapter.
+3. **XDR Encoding**: The JSON spec is converted to XDR format using `@stellar/stellar-xdr-json` 30
 4. **UI Generation**: The contract-loading / schema pipeline generates the same UI fields as regular WASM contracts
+
+The pinned spec is the protocol 30 SAC interface. Compared with adapter 6.x:
+
+- The function `trust` is new.
+- The fourth input of `approve` is `live_until_ledger` (it was `expiration_ledger`).
+- The `to` input of `transfer` is a muxed address (`muxed_address`): it takes `G…` and `C…` addresses as before, and also `M…` muxed account addresses.
+- The event `TransferMuxed` is gone; `TransferWithAmountOnly`, `TransferWithMuxedString`, `TransferWithMuxedBytes`, `MintWithAmountOnly`, `MintWithMuxedString` and `MintWithMuxedBytes` are new.
+
+A detected SAC loads only from this spec. If detection or the spec load fails, the load fails with a typed error; it never falls back to the Stellar SDK's generic client, which would serve the SDK's embedded, older SAC interface without an error.
 
 ### Technical Implementation Details
 
@@ -273,6 +366,8 @@ The `@stellar/stellar-xdr-json` library requires a ~3MB WebAssembly module for X
 - Reduces bundle size by 3MB for users who don't use SAC contracts
 - Loads the WASM only when a SAC contract is actually detected (lazy loading)
 - Simplifies the build configuration
+
+The WASM URL carries the version of the `@stellar/stellar-xdr-json` package installed in your app, read at run time, so the WASM and the package's JavaScript always match. As in 6.x, an app with a Content Security Policy must allow requests to `https://unpkg.com` (the WASM) and `https://raw.githubusercontent.com` (the spec) for SACs to load.
 
 ---
 

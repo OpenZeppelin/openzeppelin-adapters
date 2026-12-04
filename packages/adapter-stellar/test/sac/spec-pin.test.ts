@@ -2,25 +2,27 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Regression test for the SAC spec source. Upstream `main` moved to the protocol 30 JSON shape,
-// which the installed @stellar/stellar-xdr-json cannot encode, so every SAC failed to load with
-// "missing field `type_`". The default spec is now pinned to the last compatible commit.
+// Regression test for the SAC spec source. The default spec is pinned to a commit so an upstream
+// change cannot change what the adapter loads (following `main` broke every SAC once, when it moved
+// to the protocol 30 JSON shape). The pin is the protocol 30 commit; the previous pin, in the old
+// JSON shape, must still encode with the installed @stellar/stellar-xdr-json.
 // Fetch is served from fixtures and the real stellar-xdr-json WASM is loaded from node_modules,
 // so no network is used.
 
-const PINNED_SHA = '970befc24b80c81568719c0539a8923ff2f01e4e';
+const PINNED_SHA = '4f08d14f8b3e09e195f2cc4aab51c7f8a34f52ea';
+const PREVIOUS_SHA = '970befc24b80c81568719c0539a8923ff2f01e4e';
 const SPEC_BASE_URL = 'https://raw.githubusercontent.com/stellar/stellar-asset-contract-spec';
 const PINNED_URL = `${SPEC_BASE_URL}/${PINNED_SHA}/stellar-asset-spec.json`;
-const MAIN_URL = `${SPEC_BASE_URL}/refs/heads/main/stellar-asset-spec.json`;
+const PREVIOUS_URL = `${SPEC_BASE_URL}/${PREVIOUS_SHA}/stellar-asset-spec.json`;
 
-// Verbatim copy of stellar-asset-spec.json at the pinned commit.
+// Verbatim copy of stellar-asset-spec.json at the pinned commit (protocol 30 shape: `type`).
 const pinnedSpecJson = readFileSync(
-  join(__dirname, 'fixtures', 'stellar-asset-spec.970befc.json'),
+  join(__dirname, 'fixtures', 'stellar-asset-spec.4f08d14.json'),
   'utf8'
 );
-// One entry of stellar-asset-spec.json at upstream main (protocol 30 shape: `type`, not `type_`).
-const protocol30SpecJson = readFileSync(
-  join(__dirname, 'fixtures', 'stellar-asset-spec.protocol-30-sample.json'),
+// Verbatim copy of stellar-asset-spec.json at the previous pin (old shape: `type_`).
+const previousSpecJson = readFileSync(
+  join(__dirname, 'fixtures', 'stellar-asset-spec.970befc.json'),
   'utf8'
 );
 
@@ -42,7 +44,7 @@ vi.mock('@stellar/stellar-xdr-json', async (importOriginal) => {
 
 const fixturesByUrl: Record<string, string> = {
   [PINNED_URL]: pinnedSpecJson,
-  [MAIN_URL]: protocol30SpecJson,
+  [PREVIOUS_URL]: previousSpecJson,
 };
 
 describe('sac/spec-source pin', () => {
@@ -77,8 +79,8 @@ describe('sac/spec-source pin', () => {
 
     const { base64Entries, specEntries } = await getSacSpecArtifacts();
 
-    expect(base64Entries).toHaveLength(24);
-    expect(specEntries).toHaveLength(24);
+    expect(base64Entries).toHaveLength(30);
+    expect(specEntries).toHaveLength(30);
     const functionNames = specEntries
       .filter((entry) => entry.switch().name === 'scSpecEntryFunctionV0')
       .map((entry) => entry.functionV0().name().toString());
@@ -87,13 +89,12 @@ describe('sac/spec-source pin', () => {
     );
   });
 
-  // Upgrading @stellar/stellar-xdr-json to a protocol 30 release makes this test fail.
-  // That is the point to review moving DEFAULT_SPEC.path to a newer commit.
-  it('cannot encode the protocol 30 spec shape from upstream main', async () => {
-    const { encodeSacSpecEntries } = await import('../../src/sac/xdr');
+  it('still encodes the previous pin, in the old spec shape', async () => {
+    const { getSacSpecArtifacts } = await import('../../src/sac/spec-cache');
 
-    await expect(encodeSacSpecEntries(protocol30SpecJson)).rejects.toThrow(
-      'Failed to process SAC spec.'
-    );
+    const { base64Entries, specEntries } = await getSacSpecArtifacts({ path: PREVIOUS_SHA });
+
+    expect(base64Entries).toHaveLength(24);
+    expect(specEntries).toHaveLength(24);
   });
 });

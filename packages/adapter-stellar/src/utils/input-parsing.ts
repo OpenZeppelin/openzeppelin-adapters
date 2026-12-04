@@ -9,7 +9,11 @@ import type {
   SorobanEnumValue,
   SorobanMapEntry,
 } from '../transform/input-parser';
-import { convertStellarTypeToScValType } from './formatting';
+import {
+  convertStellarTypeToScValType,
+  type StellarScValMapTypeSpec,
+  type StellarScValTypeHint,
+} from './formatting';
 import { compareScValsByXdr } from './xdr-ordering';
 
 const SYSTEM_LOG_TAG = 'StellarInputParsingUtils';
@@ -229,7 +233,7 @@ export function convertValuesToScVals(
 export function convertObjectToScVal(obj: Record<string, SorobanArgumentValue>): xdr.ScVal {
   try {
     const convertedValue: Record<string, unknown> = {};
-    const typeHints: Record<string, string | string[]> = {};
+    const typeHints: StellarScValMapTypeSpec = {};
 
     // Process each field in the object
     for (const key in obj) {
@@ -242,10 +246,7 @@ export function convertObjectToScVal(obj: Record<string, SorobanArgumentValue>):
       } else {
         convertedValue[key] = field.value;
         const fieldTypeHint = convertStellarTypeToScValType(field.type);
-        typeHints[key] = [
-          'symbol',
-          ...(Array.isArray(fieldTypeHint) ? fieldTypeHint : [fieldTypeHint]),
-        ];
+        typeHints[key] = ['symbol', fieldTypeHint];
       }
     }
 
@@ -258,7 +259,7 @@ export function convertObjectToScVal(obj: Record<string, SorobanArgumentValue>):
 
 export function convertObjectToMap(mapArray: SorobanMapEntry[]): {
   mapVal: Record<string, unknown>;
-  mapType: Record<string, string | string[]>;
+  mapType: Record<string, [StellarScValTypeHint, StellarScValTypeHint]>;
 } {
   try {
     const sortedEntries = [...mapArray].sort((a, b) => {
@@ -292,16 +293,17 @@ export function convertObjectToMap(mapArray: SorobanMapEntry[]): {
       return acc;
     }, {});
 
-    const mapType = sortedEntries.reduce((acc: Record<string, string[]>, pair) => {
-      const key = String(pair['0'].value);
-      const keyTypeHint = convertStellarTypeToScValType(pair['0'].type);
-      const valueTypeHint = convertStellarTypeToScValType(pair['1'].type);
-      acc[key] = [
-        ...(Array.isArray(keyTypeHint) ? keyTypeHint : [keyTypeHint]),
-        ...(Array.isArray(valueTypeHint) ? valueTypeHint : [valueTypeHint]),
-      ];
-      return acc;
-    }, {});
+    const mapType = sortedEntries.reduce(
+      (acc: Record<string, [StellarScValTypeHint, StellarScValTypeHint]>, pair) => {
+        const key = String(pair['0'].value);
+        acc[key] = [
+          convertStellarTypeToScValType(pair['0'].type),
+          convertStellarTypeToScValType(pair['1'].type),
+        ];
+        return acc;
+      },
+      {}
+    );
 
     return { mapVal, mapType };
   } catch (error) {

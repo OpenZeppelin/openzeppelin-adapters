@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# One-time (idempotent) setup: disposable UI Builder clone + Playwright driver, all
-# inside .verify-work/. Safe to re-run; existing pieces are reused.
+# One-time (idempotent) setup: disposable clone of the consumer ($VERIFY_CONSUMER, default
+# UI Builder) + Playwright driver, all inside .verify-work/. Safe to re-run; existing
+# pieces are reused.
 #
 # Usage: setup.sh [--refresh-consumer]
 #   --refresh-consumer  delete and re-clone the consumer (drops peer-alignment edits and
@@ -21,10 +22,10 @@ fi
 
 if [[ ! -d "$CONSUMER_DIR/.git" ]]; then
   clone_flags=(--no-checkout --quiet)
-  [[ -d "$UI_BUILDER_SOURCE" ]] && clone_flags+=(--local)
-  log "cloning UI Builder from $UI_BUILDER_SOURCE ($UI_BUILDER_REF)"
-  git clone "${clone_flags[@]}" "$UI_BUILDER_SOURCE" "$CONSUMER_DIR"
-  git -C "$CONSUMER_DIR" fetch --quiet "$UI_BUILDER_SOURCE" "$UI_BUILDER_REF"
+  [[ -d "$CONSUMER_SOURCE" ]] && clone_flags+=(--local)
+  log "cloning $VERIFY_CONSUMER from $CONSUMER_SOURCE ($CONSUMER_REF)"
+  git clone "${clone_flags[@]}" "$CONSUMER_SOURCE" "$CONSUMER_DIR"
+  git -C "$CONSUMER_DIR" fetch --quiet "$CONSUMER_SOURCE" "$CONSUMER_REF"
   git -C "$CONSUMER_DIR" checkout --quiet --detach FETCH_HEAD
 fi
 log "consumer at $(git -C "$CONSUMER_DIR" log --oneline -1)"

@@ -3,7 +3,11 @@ import { nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { isEnumValue, type FunctionParameter } from '@openzeppelin/ui-types';
 import { isPlainObject, logger } from '@openzeppelin/ui-utils';
 
-import { convertStellarTypeToScValType } from '../../utils/formatting';
+import {
+  asSdkScValType,
+  convertStellarTypeToScValType,
+  MAP_SPECIAL_TYPE_HINT,
+} from '../../utils/formatting';
 import { isLikelyEnumType } from '../../utils/type-detection';
 import { compareScValsByXdr } from '../../utils/xdr-ordering';
 import { parseGenericType } from './generic-parser';
@@ -177,16 +181,8 @@ export function convertStructToScVal(
 
           // Laboratory pattern: [keyType, valueType] for each map entry
           mapTypeHints[keyString] = [
-            Array.isArray(keyScValType)
-              ? keyScValType[0]
-              : keyScValType === 'map-special'
-                ? 'symbol'
-                : keyScValType,
-            Array.isArray(valueScValType)
-              ? valueScValType[0]
-              : valueScValType === 'map-special'
-                ? 'bytes'
-                : valueScValType,
+            keyScValType === MAP_SPECIAL_TYPE_HINT ? 'symbol' : keyScValType,
+            valueScValType === MAP_SPECIAL_TYPE_HINT ? 'bytes' : valueScValType,
           ];
         });
 
@@ -210,8 +206,8 @@ export function convertStructToScVal(
 
           // Use exact type from schema for non-Map fields
           const scValType = convertStellarTypeToScValType(fieldType);
-          if (scValType !== 'map-special') {
-            typeHints[fieldName] = ['symbol', Array.isArray(scValType) ? scValType[0] : scValType];
+          if (scValType !== MAP_SPECIAL_TYPE_HINT) {
+            typeHints[fieldName] = ['symbol', scValType];
           }
         }
       }
@@ -276,7 +272,9 @@ export function convertStructToScVal(
 
     scVal = xdr.ScVal.scvMap(sortedMapEntries);
   } else {
-    scVal = nativeToScVal(convertedValue, { type: typeHints });
+    // typeHints holds nested map specs and the 'scval' marker, which the SDK type does not
+    // describe; see asSdkScValType.
+    scVal = nativeToScVal(convertedValue, { type: asSdkScValType(typeHints) });
   }
 
   logger.debug(SYSTEM_LOG_TAG, 'convertStructToScVal generated ScVal:', {

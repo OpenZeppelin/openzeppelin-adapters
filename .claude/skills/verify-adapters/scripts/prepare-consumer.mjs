@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Verification scaffolding for the disposable UI Builder clone only. Edits the clone's
+ * Verification scaffolding for the disposable consumer clone only (UI Builder or Role Manager). Edits the clone's
  * `pnpm-workspace.yaml` so it can install THIS checkout's adapter tarballs:
  *
  * 1. Peer overrides. The adapters validate their `@openzeppelin/ui-*` peer minimums at
@@ -12,9 +12,17 @@
  *    `file:` tarball, and the install stops. Each approved adapter also gets an entry
  *    for its tarball spec (the path `oz-ui-dev use local` packs it to).
  *
+ * 3. Stellar SDK pin (opt-in, `VERIFY_STELLAR_SDK_PIN`). `keep` (default) leaves the
+ *    consumer's own `@stellar/stellar-sdk` pins as committed, the state consumers are in
+ *    today. `adapter` moves every pin in the consumer's tracked manifests to the range
+ *    adapter-stellar declares, as the migration notes tell consumers to do. Each run
+ *    starts from the committed value, so switching modes never leaves an earlier move.
+ *
  * Idempotent. Prints a JSON summary of the changes so the run's evidence records them.
  * Usage: prepare-consumer.mjs <adaptersRoot> <consumerRoot>
+ * Env: VERIFY_STELLAR_SDK_PIN=keep|adapter (default keep)
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -94,6 +102,53 @@ function allowLocalTarballBuilds(yaml, manifests) {
   return { yaml, added };
 }
 
+const STELLAR_SDK = '@stellar/stellar-sdk';
+const SDK_PIN_MODES = ['keep', 'adapter'];
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies'];
+
+/** Tracked `package.json` files of the consumer, outside node_modules. */
+function trackedManifests(consumerRoot) {
+  return execFileSync('git', ['-C', consumerRoot, 'ls-files', '--', '*package.json'], {
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter((file) => file && !file.includes('node_modules/'));
+}
+
+/** The committed content of a consumer file (the clone's HEAD). */
+function committedJson(consumerRoot, file) {
+  return JSON.parse(
+    execFileSync('git', ['-C', consumerRoot, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+  );
+}
+
+/**
+ * Sets every `@stellar/stellar-sdk` pin to the committed value (`keep`) or to the range
+ * adapter-stellar declares (`adapter`). Returns the pins found and what changed.
+ */
+function applyStellarSdkPin(consumerRoot, mode, adapterRange) {
+  const pins = [];
+  for (const file of trackedManifests(consumerRoot)) {
+    const committed = committedJson(consumerRoot, file);
+    const fields = DEPENDENCY_FIELDS.filter((field) => committed[field]?.[STELLAR_SDK]);
+    if (fields.length === 0) continue;
+    const filePath = path.join(consumerRoot, file);
+    const current = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    let changed = false;
+    for (const field of fields) {
+      const original = committed[field][STELLAR_SDK];
+      const target = mode === 'adapter' ? adapterRange : original;
+      pins.push({ file, field, committed: original, now: target });
+      if (current[field]?.[STELLAR_SDK] !== target) {
+        current[field][STELLAR_SDK] = target;
+        changed = true;
+      }
+    }
+    if (changed) fs.writeFileSync(filePath, `${JSON.stringify(current, null, 2)}\n`);
+  }
+  return pins;
+}
+
 function main() {
   const [adaptersRoot, consumerRoot] = process.argv.slice(2);
   if (!adaptersRoot || !consumerRoot) {
@@ -104,13 +159,29 @@ function main() {
   const manifests = readLocalManifests(adaptersRoot);
   const original = fs.readFileSync(workspacePath, 'utf8');
 
+  const sdkPinMode = process.env.VERIFY_STELLAR_SDK_PIN || 'keep';
+  if (!SDK_PIN_MODES.includes(sdkPinMode)) {
+    console.error(`VERIFY_STELLAR_SDK_PIN must be one of ${SDK_PIN_MODES.join(', ')}`);
+    process.exit(2);
+  }
+  const adapterRange = manifests.find((m) => m.name === '@openzeppelin/adapter-stellar')
+    ?.dependencies?.[STELLAR_SDK];
+  if (sdkPinMode === 'adapter' && !adapterRange) {
+    console.error(`adapter-stellar declares no ${STELLAR_SDK} range to move the pin to`);
+    process.exit(2);
+  }
+
   const peers = alignPeerOverrides(original, collectPeerMinimums(manifests));
   const builds = allowLocalTarballBuilds(peers.yaml, manifests);
+  const sdkPins = applyStellarSdkPin(consumerRoot, sdkPinMode, adapterRange);
 
   if (builds.yaml !== original) fs.writeFileSync(workspacePath, builds.yaml);
-  process.stdout.write(
-    `${JSON.stringify({ peerOverrides: peers.changed, allowBuilds: builds.added }, null, 2)}\n`
-  );
+  const summary = {
+    peerOverrides: peers.changed,
+    allowBuilds: builds.added,
+    stellarSdkPin: { mode: sdkPinMode, adapterRange: adapterRange ?? null, pins: sdkPins },
+  };
+  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 }
 
 main();

@@ -113,13 +113,15 @@ describe('contract/type-detection', () => {
     expect(result).toBeNull();
   });
 
-  it('throws a friendly error when RPC call fails', async () => {
+  it('throws a typed CONTRACT_TYPE_UNAVAILABLE error when RPC call fails', async () => {
     getLedgerEntriesMock.mockRejectedValue(new Error('RPC failed'));
 
     const { getStellarContractType } = await import('../../src/contract/type');
 
-    await expect(getStellarContractType('CCONTRACTID4', baseNetworkConfig)).rejects.toThrow(
-      'Something went wrong getting contract type by contract ID. RPC failed'
-    );
+    await expect(getStellarContractType('CCONTRACTID4', baseNetworkConfig)).rejects.toMatchObject({
+      code: 'CONTRACT_TYPE_UNAVAILABLE',
+      message:
+        'Could not read contract CCONTRACTID4 from Stellar Testnet. Check the RPC endpoint and try again.',
+    });
   });
 });

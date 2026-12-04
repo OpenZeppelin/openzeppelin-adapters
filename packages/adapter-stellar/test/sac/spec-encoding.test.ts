@@ -87,6 +87,7 @@ describe('sac/spec-encoding', () => {
     await expect(fetchSacSpecJson()).rejects.toThrow(
       'Failed to load Stellar Asset Contract spec. Please try again later.'
     );
-    expect(loggerErrorMock).toHaveBeenCalled();
+    // The module no longer logs: the loader logs a SAC failure once (SF-2 INV-12).
+    expect(loggerErrorMock).not.toHaveBeenCalled();
   });
 });

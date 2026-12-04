@@ -5,8 +5,9 @@ import type { FunctionParameter } from '@openzeppelin/ui-types';
 
 import { valueToScVal } from '../../src/transform/input-parser';
 
-// Mock the convertStellarTypeToScValType function
-vi.mock('../../src/utils/formatting', () => ({
+// Mock the convertStellarTypeToScValType function; keep the module's other exports real
+vi.mock('../../src/utils/formatting', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/utils/formatting')>()),
   convertStellarTypeToScValType: vi.fn((stellarType: string) => {
     const typeMap: Record<string, string> = {
       U32: 'u32',

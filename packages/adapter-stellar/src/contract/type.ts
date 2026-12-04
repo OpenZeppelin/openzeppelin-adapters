@@ -1,7 +1,9 @@
 import { Contract, rpc as StellarRpc, xdr } from '@stellar/stellar-sdk';
 
 import type { StellarNetworkConfig } from '@openzeppelin/ui-types';
-import { logger, userRpcConfigService } from '@openzeppelin/ui-utils';
+import { userRpcConfigService } from '@openzeppelin/ui-utils';
+
+import { createContractLoadError } from '../errors';
 
 /**
  * Returns a Soroban RPC server instance honoring user overrides.
@@ -22,44 +24,65 @@ export type StellarContractExecutableType =
   | null;
 
 /**
- * Detects executable type for a given Stellar contract ID via RPC ledger entries.
+ * Reads the contract instance entry and reports its executable kind.
+ * Honors the user's RPC override.
+ *
+ * Returns null for an empty contractId and for an executable that is neither Wasm nor
+ * SAC (for example a CAP-85 external ref, which the SDK client resolves).
+ *
+ * @throws StellarContractLoadError `CONTRACT_NOT_FOUND` when the ledger read returns no
+ * entry, and `CONTRACT_TYPE_UNAVAILABLE` for any other failure (no usable RPC URL, a
+ * failed read, an entry with no readable executable). Callers must not treat a throw
+ * as "not a SAC": a SAC would then load through the SDK's embedded, older spec.
  */
 export async function getStellarContractType(
   contractId: string,
   networkConfig: StellarNetworkConfig
 ): Promise<StellarContractExecutableType> {
+  if (!contractId) {
+    return null;
+  }
+
+  let entry: xdr.LedgerEntryData | undefined;
   try {
-    if (!contractId) {
-      return null;
-    }
-
     const rpcServer = getSorobanRpcServer(networkConfig);
-
-    // Build ledger key footprint for the contract
     const ledgerKey = new Contract(contractId).getFootprint();
     const ledgerEntries = await rpcServer.getLedgerEntries(ledgerKey);
-
-    const first = ledgerEntries?.entries?.[0]?.val;
-    if (!first) {
-      throw new Error('Could not obtain contract data from server.');
-    }
-
-    const executable = first.contractData()?.val()?.instance()?.executable();
-    if (!executable) {
-      throw new Error('Could not get executable from contract data.');
-    }
-
-    const execWasmType = xdr.ContractExecutableType.contractExecutableWasm().name;
-    const execStellarAssetType = xdr.ContractExecutableType.contractExecutableStellarAsset().name;
-    const detected = executable.switch()?.name as string | undefined;
-
-    if (detected === execWasmType) return 'contractExecutableWasm';
-    if (detected === execStellarAssetType) return 'contractExecutableStellarAsset';
-    return null;
+    entry = ledgerEntries?.entries?.[0]?.val;
   } catch (error) {
-    logger.error('stellar:contract-type', 'Failed to detect contract type:', error);
-    throw new Error(
-      `Something went wrong getting contract type by contract ID. ${(error as Error).message}`
+    throw createContractLoadError(
+      'CONTRACT_TYPE_UNAVAILABLE',
+      contractId,
+      networkConfig.name,
+      error
     );
   }
+
+  if (!entry) {
+    throw createContractLoadError('CONTRACT_NOT_FOUND', contractId, networkConfig.name);
+  }
+
+  let detected: string | undefined;
+  try {
+    // contractData() throws when the entry is another kind of ledger entry.
+    detected = entry.contractData().val().instance().executable()?.switch()?.name;
+  } catch (error) {
+    throw createContractLoadError(
+      'CONTRACT_TYPE_UNAVAILABLE',
+      contractId,
+      networkConfig.name,
+      error
+    );
+  }
+  if (!detected) {
+    throw createContractLoadError('CONTRACT_TYPE_UNAVAILABLE', contractId, networkConfig.name);
+  }
+
+  if (detected === xdr.ContractExecutableType.contractExecutableWasm().name) {
+    return 'contractExecutableWasm';
+  }
+  if (detected === xdr.ContractExecutableType.contractExecutableStellarAsset().name) {
+    return 'contractExecutableStellarAsset';
+  }
+  return null;
 }

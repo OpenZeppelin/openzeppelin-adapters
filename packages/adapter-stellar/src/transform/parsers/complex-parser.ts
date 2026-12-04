@@ -121,8 +121,7 @@ export function getScValsFromArgs(
         }, []);
 
         const firstItem = argValue[0];
-        const scValType = convertStellarTypeToScValType(firstItem.type);
-        const typeHint = Array.isArray(scValType) ? scValType[0] : scValType;
+        const typeHint = convertStellarTypeToScValType(firstItem.type);
         const scVal = nativeToScVal(arrayScVals, {
           type: typeHint,
         });

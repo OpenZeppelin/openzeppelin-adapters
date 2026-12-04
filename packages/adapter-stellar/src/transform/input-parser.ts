@@ -6,4 +6,4 @@ export type {
   SorobanComplexValue,
 } from './parsers';
 
-export { parseStellarInput, getScValsFromArgs, valueToScVal } from './parsers';
+export { argsToScVals, parseStellarInput, getScValsFromArgs, valueToScVal } from './parsers';

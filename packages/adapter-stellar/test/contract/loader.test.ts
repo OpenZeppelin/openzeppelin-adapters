@@ -48,6 +48,12 @@ vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
   };
 });
 
+// Detection is authoritative since SDK 16 (SF-1 design D1): the generic client is reached
+// only once detection has said "not a SAC", so these tests detect a Wasm contract.
+vi.mock('../../src/contract/type', () => ({
+  getStellarContractType: vi.fn().mockResolvedValue('contractExecutableWasm'),
+}));
+
 // Mock the logger
 vi.mock('@openzeppelin/ui-utils', () => ({
   logger: {

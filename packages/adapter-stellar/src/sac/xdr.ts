@@ -2,7 +2,7 @@ import { xdr } from '@stellar/stellar-sdk';
 import stellarXdrJsonPackage from '@stellar/stellar-xdr-json/package.json' with { type: 'json' };
 import { parse, stringify } from 'lossless-json';
 
-import { logger } from '@openzeppelin/ui-utils';
+import { SAC_SPEC_PROCESSING_FAILED } from '../errors';
 
 /**
  * CDN URL for the stellar-xdr-json WASM module.
@@ -23,9 +23,11 @@ import { logger } from '@openzeppelin/ui-utils';
  * Trade-off: Requires internet connection for SAC contracts, but this is acceptable since
  * SAC specs are already fetched from GitHub anyway.
  */
-type PackageJson = { version?: string };
-
-const stellarXdrJsonVersion = (stellarXdrJsonPackage as PackageJson).version ?? '23.0.0';
+// The version comes only from the installed package, the same one the dynamic import
+// below loads its JS glue from, so the WASM always matches the glue. No literal fallback: it could
+// only ever disagree with the install. The built `dist` keeps this JSON import external, so the
+// consumer's installed version is read at run time, not baked in at build.
+const stellarXdrJsonVersion: string = stellarXdrJsonPackage.version;
 
 const CDN_WASM_URL = `https://unpkg.com/@stellar/stellar-xdr-json@${stellarXdrJsonVersion}/stellar_xdr_json_bg.wasm`;
 
@@ -54,13 +56,21 @@ export async function ensureXdrJsonInitialized(): Promise<void> {
     encode = stellarXdrJson.encode;
     initialized = true;
   } catch (error) {
-    logger.error('stellar:sac:xdr', 'Failed to initialize WASM module:', error);
-    throw error;
+    // Not logged here: the loader logs the failure once. The CDN URL is in the message and the
+    // original error on `cause`. `initialized` stays false, so the next SAC load tries again.
+    throw Object.assign(
+      new Error(`Could not initialize @stellar/stellar-xdr-json from ${CDN_WASM_URL}`),
+      { cause: error }
+    );
   }
 }
 
 /**
- * Converts the SAC JSON spec content into Base64 XDR entries for ScSpecEntry[]
+ * Converts the SAC JSON spec content into Base64 XDR entries for ScSpecEntry[].
+ *
+ * All or nothing: returns one entry per spec entry, in order, or throws
+ * `Failed to process SAC spec.` with the parser's or encoder's error on `cause`. A spec that is
+ * not a JSON array, or is an empty one, is a failure, never a SAC with no functions.
  */
 export async function encodeSacSpecEntries(jsonString: string): Promise<string[]> {
   await ensureXdrJsonInitialized();
@@ -70,7 +80,10 @@ export async function encodeSacSpecEntries(jsonString: string): Promise<string[]
   }
 
   try {
-    const jsonData = parse(jsonString) as unknown[];
+    const jsonData: unknown = parse(jsonString);
+    if (!Array.isArray(jsonData) || jsonData.length === 0) {
+      throw new Error('SAC spec is not a non-empty JSON array.');
+    }
     const result: string[] = [];
     for (const entry of jsonData) {
       const stringified = stringify(entry);
@@ -82,8 +95,8 @@ export async function encodeSacSpecEntries(jsonString: string): Promise<string[]
     }
     return result;
   } catch (error) {
-    logger.error('stellar:sac:xdr', 'Failed to encode SAC spec to XDR', error);
-    throw new Error('Failed to process SAC spec.');
+    // Not logged here: the loader logs the failure once, with this error and its `cause`.
+    throw Object.assign(new Error(SAC_SPEC_PROCESSING_FAILED), { cause: error });
   }
 }
 

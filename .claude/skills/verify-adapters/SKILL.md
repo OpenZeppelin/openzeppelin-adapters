@@ -6,7 +6,8 @@ description: Prove a change to the OpenZeppelin adapters (adapter-evm, adapter-s
 # Verify adapters through UI Builder
 
 The adapters are a library; users only meet them through a consumer app. This skill
-verifies them through UI Builder (`OpenZeppelin/ui-builder`), using its own local-package
+verifies them through UI Builder (`OpenZeppelin/ui-builder`), and through Role Manager
+(`OpenZeppelin/role-manager`) for access control, using the consumer's own local-package
 mode (`oz-ui-dev use local --family adapters`) so the app runs the packages built from
 this checkout, not npm. Browser journeys are Playwright scripts that act like a user and
 save screenshots, ARIA snapshots and downloaded files as evidence.
@@ -14,12 +15,19 @@ save screenshots, ARIA snapshots and downloaded files as evidence.
 All paths below are relative to the adapters checkout root. Everything a run creates
 lives in the gitignored `.verify-work/`:
 
-| Path                                             | What                                                       |
-| ------------------------------------------------ | ---------------------------------------------------------- |
-| `.verify-work/ui-builder/`                       | disposable UI Builder clone (never a developer's checkout) |
-| `.verify-work/driver/`, `.verify-work/browsers/` | Playwright + Chromium                                      |
-| `.verify-work/run/`                              | live run state: `run-id`, `app.pgid`, `app.log`            |
-| `.verify-work/evidence/<run-id>/`                | proof; survives cleanup                                    |
+| Path                                             | What                                                           |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| `.verify-work/ui-builder/`                       | disposable UI Builder clone (never a developer's checkout)     |
+| `.verify-work/role-manager/`                     | disposable Role Manager clone (`VERIFY_CONSUMER=role-manager`) |
+| `.verify-work/driver/`, `.verify-work/browsers/` | Playwright + Chromium                                          |
+| `.verify-work/run/`                              | live UI Builder run state: `run-id`, `app.pgid`, `app.log`     |
+| `.verify-work/run-role-manager/`                 | the same for Role Manager                                      |
+| `.verify-work/evidence/<run-id>/`                | proof; survives cleanup                                        |
+
+**Consumer.** Every script acts on `VERIFY_CONSUMER`: `ui-builder` (default; port `5179`)
+or `role-manager` (port `5181`). Each has its own clone, port, run state and install stamp,
+so both can run at once; pass the same `VERIFY_CONSUMER` to `launch.sh`, `doctor.sh`,
+`drive.sh` and `cleanup.sh`. Below, "UI Builder" stands for the chosen consumer.
 
 Scripts are in `.claude/skills/verify-adapters/scripts/` (`$S` below):
 
@@ -68,8 +76,13 @@ What it does, in order:
    only. (a) Raises pinned `@openzeppelin/ui-*` overrides to the minimum this checkout's
    adapters declare as peers; otherwise a newer adapter fails its runtime peer check.
    (b) Adds `allowBuilds` approvals for the local tarball specs of adapters the consumer
-   already approves by name (pnpm 11 stops the install otherwise). Recorded in
-   `evidence/<run-id>/launch/consumer-scaffolding.json` and `consumer-scaffolding.diff`.
+   already approves by name (pnpm 11 stops the install otherwise). (c) Opt-in,
+   `VERIFY_STELLAR_SDK_PIN=adapter`: moves the consumer's own `@stellar/stellar-sdk` pins
+   (its tracked `package.json` files) to the range adapter-stellar declares, as the
+   migration notes tell consumers to; the default `keep` leaves them as committed (and
+   undoes an earlier move). Recorded in `evidence/<run-id>/launch/consumer-scaffolding.json`
+   (`stellarSdkPin.mode`) and `consumer-scaffolding.diff`; the mode is part of the
+   install stamp, so changing it forces a reinstall.
 3. Queued heavy step: `oz-ui-dev use local --project .verify-work/ui-builder --family adapters`
    with `LOCAL_ADAPTERS_PATH=<this checkout>`. It builds the adapter packages here
    (writes their `dist/`), packs tarballs into the clone's `.packed-packages/local-dev/`
@@ -78,11 +91,14 @@ What it does, in order:
    build-input fingerprint, the consumer commit and `installRunId` (the run whose
    `install.log` produced the install). `--reuse-install` skips steps 2-3 only when the
    fingerprint and consumer commit match and the clone's `adapters.json` exists.
-4. Starts Vite in its own process group on `127.0.0.1:$VERIFY_PORT` (default `5179`,
-   `--strictPort`), PGID in `.verify-work/run/app.pgid`, log in `.verify-work/run/app.log`.
-5. Ready = the `smoke` probe (outside the queue, 600 s limit) sees step 1 with the
+4. Starts the app's own `node_modules/.bin/vite` (not `pnpm exec`, which re-executes
+   pnpm when the consumer pins another version and escapes the process group) in its own
+   process group on `127.0.0.1:$VERIFY_PORT` (`--strictPort`), PGID in `<run dir>/app.pgid`,
+   log in `<run dir>/app.log`.
+5. Ready = the `smoke` probe (outside the queue, 600 s limit). UI Builder: step 1 with the
    adapter's network list loaded (`Loading available networks...` gone, `Testnet`
-   heading shown). The first page load pre-bundles every adapter and can take minutes.
+   heading shown). Role Manager: `Select Contract` shown and `Loading networks...` gone.
+   The first page load pre-bundles every adapter and can take minutes.
 6. Runs `doctor.sh` (output saved to `launch/doctor.txt`). Prints `ready: http://127.0.0.1:5179`.
 
 Launch refuses to start if its own server is already running or the port is taken.
@@ -96,9 +112,11 @@ bash $S/doctor.sh
 Read-only. Exit `0` only when all hold: the recorded process group is alive and owns
 the port; the app serves `index.html`; the clone's adapter tarballs were packed from this
 checkout (`.packed-packages/local-dev/adapters.json` `repoRoot`); every installed
-`@openzeppelin/adapter*` version equals this checkout's `packages/*/package.json`; adapter
-build inputs have not changed since the install; and
-`oz-ui-dev check-peers` passes. Run it before the first drive, after any failed drive,
+`@openzeppelin/adapter*` version equals this checkout's `packages/*/package.json` (a packed
+adapter no manifest of the consumer declares is listed as `not used by the consumer`);
+adapter build inputs have not changed since the install; and `oz-ui-dev check-peers`
+passes. An `info` line (never a failure) gives the SDK pin mode and every
+`@stellar/stellar-sdk` version installed in the clone. Run it before the first drive, after any failed drive,
 and whenever something looks off. "sources changed" means: `cleanup.sh`, then `launch.sh`.
 
 The fingerprint covers the build inputs only: the committed `packages/` tree
@@ -168,19 +186,21 @@ The scripts are plain (non-executable) files because the repo forbids tracked
 executables outside `.husky/` (`scripts/check-file-modes.cjs`); run them with `bash` or
 `node` as shown.
 
-| Script                                       | Purpose                                                |
-| -------------------------------------------- | ------------------------------------------------------ |
-| `setup.sh [--refresh-consumer]`              | clone consumer, install driver (idempotent)            |
-| `launch.sh [--reuse-install]`                | build/install local adapters, start app, wait, doctor  |
-| `doctor.sh`                                  | read-only health check                                 |
-| `drive.sh <journey> [--out d] [--headed]`    | queued, time-limited browser journey with evidence     |
-| `run-with-timeout.sh <seconds> <cmd...>`     | hard time limit for any command (diagnostics)          |
-| `cleanup.sh [--purge]`                       | stop what launch started; evidence stays               |
-| `prepare-consumer.mjs <adapters> <consumer>` | used by launch; clone-only peer pins + build approvals |
-| `lib.sh`                                     | shared paths, queue wrapper (sourced)                  |
+| Script                                       | Purpose                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| `setup.sh [--refresh-consumer]`              | clone consumer, install driver (idempotent)                         |
+| `launch.sh [--reuse-install]`                | build/install local adapters, start app, wait, doctor               |
+| `doctor.sh`                                  | read-only health check                                              |
+| `drive.sh <journey> [--out d] [--headed]`    | queued, time-limited browser journey with evidence                  |
+| `run-with-timeout.sh <seconds> <cmd...>`     | hard time limit for any command (diagnostics)                       |
+| `cleanup.sh [--purge]`                       | stop what launch started; evidence stays                            |
+| `prepare-consumer.mjs <adapters> <consumer>` | used by launch; clone-only peer pins, build approvals, SDK pin mode |
+| `lib.sh`                                     | shared paths, queue wrapper (sourced)                               |
 
-Settings (env): `VERIFY_PORT` (5179), `VERIFY_WORK_DIR` (`.verify-work`),
-`UI_BUILDER_SOURCE`, `UI_BUILDER_REF`, `VERIFY_HEAVY_RUN`, `VERIFY_DRIVE_TIMEOUT` (900),
+Settings (env): `VERIFY_CONSUMER` (`ui-builder` | `role-manager`), `VERIFY_PORT` (5179 /
+5181), `VERIFY_WORK_DIR` (`.verify-work`), `UI_BUILDER_SOURCE`, `UI_BUILDER_REF`,
+`ROLE_MANAGER_SOURCE`, `ROLE_MANAGER_REF`, `VERIFY_STELLAR_SDK_PIN` (`keep` | `adapter`),
+`VERIFY_HEAVY_RUN`, `VERIFY_DRIVE_TIMEOUT` (900),
 `VERIFY_INSTALL_TIMEOUT` (1800),
 `VERIFY_CHROMIUM_ARGS` (extra Chromium flags for drives, e.g. `--headless=new`).
 
