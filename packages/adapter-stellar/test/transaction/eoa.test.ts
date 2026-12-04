@@ -1705,3 +1705,37 @@ describe('INV-16: messages are built from the hash, the result code, the wait le
     expect(logged(h.logger.error).join('\n')).not.toContain(SECRET);
   });
 });
+
+// =============================================================================================
+// Expired-Transaction Error (invariants revision 3)
+// =============================================================================================
+
+/** A real TransactionResult with code txTooLate: what the RPC sends with ERROR for an expired transaction. */
+const TOO_LATE_RESULT = new xdr.TransactionResult({
+  feeCharged: xdr.Int64.fromString('0'),
+  result: xdr.TransactionResultResult.txTooLate(),
+  ext: new xdr.TransactionResultExt(0),
+});
+
+describe('INV-24: an expired refusal ends in the expired error, and the call stops there', () => {
+  it('INV-24 (spec scenario 12): ERROR with txTooLate rejects with the expired error, unwrapped, before any wait', async () => {
+    h.sendTransaction.mockResolvedValue({
+      status: 'ERROR',
+      hash: HASH,
+      errorResult: TOO_LATE_RESULT,
+    });
+    const r = run();
+    // No timer is advanced: the rejection must not depend on time passing.
+    const o = await r.outcome;
+    expect(o.ok).toBe(false);
+    const error = !o.ok ? o.error : undefined;
+    expect(error).toMatchObject({
+      name: 'StellarTransactionExpiredError',
+      code: 'TRANSACTION_EXPIRED',
+      txHash: HASH,
+    });
+    expect(messageOf(error)).not.toContain('Transaction failed to submit: ERROR');
+    expect(h.getTransaction).not.toHaveBeenCalled();
+    expect(r.calls.map(([s]) => s)).not.toContain('success');
+  });
+});

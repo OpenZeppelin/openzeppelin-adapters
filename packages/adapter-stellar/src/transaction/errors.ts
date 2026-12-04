@@ -1,14 +1,15 @@
 /**
  * Typed errors of the wallet (EOA) path: the two outcomes of a submitted transaction that
- * are not success, and the refusal before signing.
+ * are not success, the refusal before signing, and the refusal at submission of a
+ * transaction that had already expired.
  *
  * Public: exported from the package root so a consumer can branch on the class. The
  * `name` and `code` values are public API; renaming one is a breaking change.
  *
  * Fields are plain strings, numbers and string arrays, so no Stellar SDK type reaches the
  * emitted declarations. Messages carry only the hash, the result code name, the wait length
- * or public addresses: never an RPC URL, SDK text or XDR, because they are shown in apps and
- * pasted into reports.
+ * or public addresses, or are fixed text: never an RPC URL, SDK text or XDR, because they are
+ * shown in apps and pasted into reports.
  */
 
 /**
@@ -117,5 +118,45 @@ export class StellarTransactionAuthorizationRequiredError extends Error {
     );
     this.sourceAccount = sourceAccount;
     this.requiredSigners = signers;
+  }
+}
+
+/** Stands in for the hash of a refused submission when the RPC sent none. Internal. */
+const UNKNOWN_TX_HASH = 'unknown';
+
+/**
+ * Shown to users as given (Role Manager does), so it stands on its own: no hash, no status
+ * word and no number of seconds. The network's cut-off sits a few seconds inside the
+ * 30-second window, so a number would not be exact (INV-27).
+ */
+const TRANSACTION_EXPIRED_MESSAGE =
+  'The transaction expired before it was signed, so the network refused it. ' +
+  'Nothing was submitted on chain and no fee was charged. You can send it again.';
+
+/**
+ * The RPC refused the signed transaction at submission because its validity window had
+ * already passed (`sendTransaction` answered ERROR with result code `txTooLate`). In the
+ * wallet path this means the wallet approved after the window: the transaction is built
+ * with a 30-second window before the wallet is asked to sign. Nothing reached the chain, no
+ * fee was charged, no sequence number was used, and the transaction can never land later,
+ * so sending it again (built and signed afresh) is safe.
+ *
+ * Not one of the outcomes in StellarTransactionOutcomeErrorCode: the transaction never
+ * became pending, so there is no outcome to wait for.
+ */
+export class StellarTransactionExpiredError extends Error {
+  override readonly name = 'StellarTransactionExpiredError';
+  readonly code = 'TRANSACTION_EXPIRED' as const;
+  /**
+   * Hex hash of the refused transaction, for logs and bug reports. It is not on chain and
+   * never will be, so an explorer or `getTransaction` will not find it. "unknown" when the
+   * RPC sent no hash; never empty.
+   */
+  readonly txHash: string;
+
+  constructor(txHash: string) {
+    super(TRANSACTION_EXPIRED_MESSAGE);
+    // INV-27: the hash comes off the wire, so an empty or missing one is replaced, not kept.
+    this.txHash = typeof txHash === 'string' && txHash.length > 0 ? txHash : UNKNOWN_TX_HASH;
   }
 }

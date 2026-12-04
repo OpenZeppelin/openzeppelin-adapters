@@ -48,10 +48,12 @@ export const ecosystemDefinition: EcosystemExport = {
 export type { StellarContractArtifacts } from './types/artifacts';
 export { isStellarContractArtifacts } from './types/artifacts';
 
-// Typed wallet-path errors: refused before signing, failed on chain, not confirmed in time
+// Typed wallet-path errors: refused before signing, expired before submission, failed on
+// chain, not confirmed in time
 export {
   StellarTransactionAuthorizationRequiredError,
   StellarTransactionConfirmationTimeoutError,
+  StellarTransactionExpiredError,
   StellarTransactionFailedError,
 } from './transaction/errors';
 export type { StellarTransactionOutcomeErrorCode } from './transaction/errors';

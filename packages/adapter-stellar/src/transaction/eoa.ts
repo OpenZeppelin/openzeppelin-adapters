@@ -23,6 +23,7 @@ import { getStellarWalletConnectionStatus, signTransaction } from '../wallet/con
 import {
   StellarTransactionAuthorizationRequiredError,
   StellarTransactionConfirmationTimeoutError,
+  StellarTransactionExpiredError,
   StellarTransactionFailedError,
   UNKNOWN_AUTH_SIGNER,
 } from './errors';
@@ -41,6 +42,8 @@ const CONFIRMATION_POLL_INTERVAL_MS = 1_000;
  */
 const CONFIRMATION_WAIT_MS = (TX_TIMEOUT_SECONDS + 10) * 1_000;
 const UNKNOWN_RESULT_CODE = 'unknown';
+/** The network's result code for a transaction past its time bound (stellar-core txTOO_LATE). */
+const TOO_LATE_RESULT_CODE = 'txTooLate';
 /** What a status read resolves to when it did not answer within the remaining budget. */
 const READ_TIMED_OUT = Symbol('status read timed out');
 
@@ -231,6 +234,22 @@ function buildFailedError(
   );
 }
 
+/**
+ * True only when the RPC refused the submission because the transaction had expired: the
+ * status is ERROR and the RPC's own transaction result has the code `txTooLate` (INV-25).
+ * Anything else, including a result that is missing or cannot be read, is false, so doubt
+ * keeps the 7.0.0 error: a wrong "send it again" could get a transaction applied twice.
+ *
+ * Pure and synchronous: reads only the response, makes no network call and reads no clock
+ * (INV-26). The outer result is not unwrapped: this path never submits a fee bump (D17).
+ */
+function isRefusedAsTooLate(sendResult: StellarRpc.Api.SendTransactionResponse): boolean {
+  // INV-25: the status is checked before the result is touched.
+  if (sendResult.status !== 'ERROR') return false;
+  const resultCode = readOrUndefined(() => sendResult.errorResult?.result().switch().name);
+  return resultCode === TOO_LATE_RESULT_CODE;
+}
+
 /** Runs a read that may throw on unexpected data; a throw becomes `undefined`. */
 function readOrUndefined<T>(read: () => T): T | undefined {
   try {
@@ -399,6 +418,11 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
       }
 
       if (sendResult.status !== 'PENDING') {
+        // INV-24: an expired refusal ends here, before any wait. Thrown outside every inner
+        // try, so nothing rewraps it. Only PENDING skips this branch (INV-28).
+        if (isRefusedAsTooLate(sendResult)) {
+          throw new StellarTransactionExpiredError(sendResult.hash);
+        }
         throw new Error(`Transaction failed to submit: ${sendResult.status}`);
       }
 
@@ -442,6 +466,16 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
             sourceAccount: error.sourceAccount,
             requiredSigners: error.requiredSigners,
           })
+        );
+        deliverTerminalStatus(onStatusChange, 'error', { message: error.message });
+        throw error;
+      }
+      // INV-5, INV-12, INV-13, INV-14: the expired refusal is typed and unwrapped too. Its
+      // status has no hash: the hash will never be on chain, so an explorer link would be dead
+      // (D19). The hash stays on the error and in the log.
+      if (error instanceof StellarTransactionExpiredError) {
+        logSafely(() =>
+          logger.error(SYSTEM_LOG_TAG, error.message, { code: error.code, txHash: error.txHash })
         );
         deliverTerminalStatus(onStatusChange, 'error', { message: error.message });
         throw error;
