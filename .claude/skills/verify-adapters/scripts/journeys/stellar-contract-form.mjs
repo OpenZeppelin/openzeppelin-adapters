@@ -22,7 +22,14 @@ async function checkMuxedTo({ page, step, fact, subFeature }) {
       // Give the form's validation a moment to render a message, if it has one.
       await page.waitForTimeout(500);
       const alert = page.locator('form [role="alert"], form .text-destructive');
-      messages[kind] = (await alert.allInnerTexts()).filter((text) => text.trim());
+      // A required label's red ` *` also carries `.text-destructive`; it is not a message
+      // (run 20261204-013233 matched the three asterisks of From, To and Amount).
+      messages[kind] = (await alert.allInnerTexts()).filter(
+        (text) => text.trim() && text.trim() !== '*'
+      );
+      if ((await field.getAttribute('aria-invalid')) === 'true') {
+        messages[kind].push('aria-invalid=true');
+      }
     }
     fact('transferToValidation', messages);
     const refused = Object.entries(messages).filter(([, texts]) => texts.length > 0);

@@ -240,12 +240,20 @@ export function missingNames(shown, expected) {
   return expected.filter((name) => !shown.some((s) => sameName(s, name)));
 }
 
-/** From Customize, goes back to Select Function through the step pill. */
+/**
+ * From Customize, goes back to Select Function with the wizard's `Back` button. The step
+ * pills are plain labels with no click handler (UI Builder `WizardLayout.tsx`), so clicking
+ * one does nothing (run 20261204-011229). It leaves the preview first: UI Builder keeps
+ * preview mode on for the next function picked, so its `General` tab would never show
+ * (run 20261204-012355).
+ */
 export async function backToFunctions(page, expect) {
-  await page
-    .getByLabel(/^Step 3:/)
-    .first()
-    .click();
+  const backToEditor = page.getByRole('button', { name: 'Back to Editor' });
+  if (await backToEditor.isVisible()) {
+    await backToEditor.click();
+    await expect(page.getByRole('tab', { name: 'General' })).toBeVisible({ timeout: 30_000 });
+  }
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByPlaceholder('Filter functions...')).toBeVisible({ timeout: 30_000 });
 }
 

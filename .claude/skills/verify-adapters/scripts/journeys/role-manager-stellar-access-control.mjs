@@ -36,9 +36,23 @@ export default async function roleManagerStellarAccessControl({
 
   const dialog = page.getByRole('dialog');
   await step('open-add-contract', async () => {
-    // The empty dashboard's own button; the sidebar menu item animates in and is flaky to click.
-    await page.getByRole('button', { name: 'Add Contract', exact: true }).click();
-    await expect(dialog.getByText('Blockchain', { exact: true })).toBeVisible({ timeout: 30_000 });
+    // Role Manager's WalletStateProvider remounts its wallet UI tree once the first (EVM)
+    // runtime's UI kit is configured (Role Manager `App.tsx`). The remount resets the
+    // dashboard, so a dialog opened just before it closes (run 20261204-013954). Let the
+    // dialog settle and reopen it if it closed; reopens are recorded as a fact.
+    for (let attempt = 1; ; attempt += 1) {
+      // The empty dashboard's own button; the sidebar menu item animates in and is flaky to click.
+      await page.getByRole('button', { name: 'Add Contract', exact: true }).click();
+      await expect(dialog.getByText('Blockchain', { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(2_000);
+      if ((await dialog.count()) > 0) {
+        if (attempt > 1) fact('addContractDialogReopened', attempt - 1);
+        break;
+      }
+      if (attempt === 3) throw new Error('Add Contract dialog closed after opening, 3 times');
+    }
   });
   await step('select-stellar-testnet', async () => {
     await dialog.getByRole('combobox').first().click();
@@ -66,6 +80,18 @@ export default async function roleManagerStellarAccessControl({
     await done.click();
     await expect(dialog).toHaveCount(0, { timeout: 10_000 });
     subFeature('rm-stellar-add-contract', 'pass', 'schema loaded and access control detected');
+  });
+
+  await step('select-contract', async () => {
+    // The empty dashboard's Add Contract dialog does not select the new contract (only the
+    // sidebar's passes `onContractAdded`, Role Manager `Sidebar.tsx`), so the sidebar stays on
+    // its default network with nothing selected (run 20261204-014405). Contracts are listed
+    // per network and the first one is auto-selected, so switch the sidebar network.
+    await page.getByRole('combobox').first().click();
+    await page.getByText(CONTRACT.network, { exact: true }).last().click();
+    await expect(page.getByRole('button', { name: new RegExp(CONTRACT.name) }).first()).toBeVisible(
+      { timeout: 60_000 }
+    );
   });
 
   await step('dashboard', async () => {
