@@ -213,18 +213,25 @@ export async function selectUiKit(page, expect, kitName) {
 /** Continues from Customize to Complete and downloads the exported app zip. */
 export async function exportApp(page, expect, download) {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-  return download(() => page.getByRole('button', { name: 'Export', exact: true }).click());
+  // Scoped to <main>: the sidebar has its own `Export` button, so an
+  // unscoped locator matches two elements (strict-mode violation, run 20261203-211623).
+  const exportButton = page.getByRole('main').getByRole('button', { name: 'Export', exact: true });
+  await expect(exportButton).toBeVisible({ timeout: 30_000 });
+  return download(() => exportButton.click());
 }
 
 /**
  * Compares a contract name (`live_until_ledger`) with how UI Builder displays it
- * (`Live Until Ledger`, `Transfer`): case, spaces and underscores are ignored.
+ * (`Live Until Ledger`, `Transfer`): case, spaces and underscores are ignored, and so is
+ * the trailing ` *` UI Builder adds to a required field's label (`Operator *`, seen in run
+ * 20261203-213427).
  */
 export function sameName(a, b) {
-  const norm = (value) => String(value).toLowerCase().replace(/[\s_]/g, '');
+  const norm = (value) =>
+    String(value)
+      .replace(/\s*\*\s*$/, '')
+      .toLowerCase()
+      .replace(/[\s_]/g, '');
   return norm(a) === norm(b);
 }
 
@@ -300,11 +307,11 @@ export async function runStellarContractForm(ctx, { fixture, expectFunctions, fo
   );
 }
 
-/** UI Builder's display name for a contract function: `set_score` -> `Set Score`. */
+/**
+ * A Stellar function's display name as adapter-stellar's loader builds it (`displayName` in
+ * `src/contract/loader.ts`): first letter upper-cased, underscores to spaces, nothing else.
+ * `set_score` -> `Set score` (seen in run 20261203-211623; not `Set Score`).
+ */
 export function displayName(functionName) {
-  return functionName
-    .split('_')
-    .filter(Boolean)
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join(' ');
+  return functionName.charAt(0).toUpperCase() + functionName.slice(1).replace(/_/g, ' ');
 }
