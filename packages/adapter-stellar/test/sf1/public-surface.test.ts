@@ -56,16 +56,20 @@ const SURFACE_ADDITIONS: SurfaceAddition[] = [
   {
     by: '007 stellar-sac-admin, SF-3 (typed wallet-path errors, 7.1.0)',
     entry: 'index',
+    // Revision 6 (expired-transaction error) adds the fourth class and rewords the comment.
     names: [
       'StellarTransactionAuthorizationRequiredError',
       'StellarTransactionConfirmationTimeoutError',
+      'StellarTransactionExpiredError',
       'StellarTransactionFailedError',
     ],
     block: [
-      '// Typed wallet-path errors: refused before signing, failed on chain, not confirmed in time',
+      '// Typed wallet-path errors: refused before signing, expired before submission, failed on',
+      '// chain, not confirmed in time',
       'export {',
       '  StellarTransactionAuthorizationRequiredError,',
       '  StellarTransactionConfirmationTimeoutError,',
+      '  StellarTransactionExpiredError,',
       '  StellarTransactionFailedError,',
       "} from './transaction/errors';",
       "export type { StellarTransactionOutcomeErrorCode } from './transaction/errors';",

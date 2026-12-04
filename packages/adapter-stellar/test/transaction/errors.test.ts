@@ -1,9 +1,9 @@
 /**
- * SF-3 Tests (initiative 007): the three typed wallet-path errors as public API.
+ * SF-3 Tests (initiative 007): the four typed wallet-path errors as public API.
  *
- * INV-3 and INV-23 (shapes, built directly) · INV-6 (the failure error's constructor never
- * throws) · INV-16 (what a message may contain) · INV-17 (the root exports are these classes,
- * with these names and codes, and the outcome-code union stays two codes).
+ * INV-3, INV-23 and INV-27 (shapes, built directly) · INV-6 (the failure error's constructor
+ * never throws) · INV-16 (what a message may contain) · INV-17 (the root exports are these
+ * classes, with these names and codes, and the outcome-code union stays two codes).
  *
  * The behaviour of execute is in eoa.test.ts; this file pins the classes a consumer imports.
  */
@@ -15,6 +15,7 @@ import type { StellarTransactionOutcomeErrorCode } from '../../src';
 import {
   StellarTransactionAuthorizationRequiredError,
   StellarTransactionConfirmationTimeoutError,
+  StellarTransactionExpiredError,
   StellarTransactionFailedError,
 } from '../../src/transaction/errors';
 
@@ -161,11 +162,12 @@ describe('INV-23: StellarTransactionAuthorizationRequiredError, built directly',
   });
 });
 
-describe('INV-17: the public surface of the three errors', () => {
+describe('INV-17: the public surface of the four errors', () => {
   const ROOT_CLASSES = {
     StellarTransactionFailedError,
     StellarTransactionConfirmationTimeoutError,
     StellarTransactionAuthorizationRequiredError,
+    StellarTransactionExpiredError,
   };
 
   it('INV-17 happy: the package root exports the very classes the wallet path throws', () => {
@@ -178,11 +180,22 @@ describe('INV-17: the public surface of the three errors', () => {
     expect(Object.keys(root)).not.toContain('UNKNOWN_AUTH_SIGNER');
   });
 
+  it('INV-17 failure (rev 3): the expired error’s internal constants are not root exports', () => {
+    for (const internal of [
+      'UNKNOWN_TX_HASH',
+      'TRANSACTION_EXPIRED_MESSAGE',
+      'TOO_LATE_RESULT_CODE',
+    ]) {
+      expect(Object.keys(root), internal).not.toContain(internal);
+    }
+  });
+
   it('INV-17: names and codes are pinned literals (renaming one is a breaking change)', () => {
     const pinned = [
       new StellarTransactionFailedError(HASH, 'txFailed'),
       new StellarTransactionConfirmationTimeoutError(HASH, 40_000),
       new StellarTransactionAuthorizationRequiredError(SOURCE, [ADMIN]),
+      new StellarTransactionExpiredError(HASH),
     ].map((e) => [e.constructor.name, e.name, e.code]);
     expect(pinned).toEqual([
       ['StellarTransactionFailedError', 'StellarTransactionFailedError', 'TRANSACTION_FAILED'],
@@ -196,6 +209,7 @@ describe('INV-17: the public surface of the three errors', () => {
         'StellarTransactionAuthorizationRequiredError',
         'TRANSACTION_AUTHORIZATION_REQUIRED',
       ],
+      ['StellarTransactionExpiredError', 'StellarTransactionExpiredError', 'TRANSACTION_EXPIRED'],
     ]);
   });
 
@@ -204,6 +218,11 @@ describe('INV-17: the public surface of the three errors', () => {
       'TRANSACTION_FAILED' | 'TRANSACTION_CONFIRMATION_TIMEOUT'
     >();
     expectTypeOf<'TRANSACTION_AUTHORIZATION_REQUIRED'>().not.toMatchTypeOf<StellarTransactionOutcomeErrorCode>();
+    // Revision 3 (D18): the expired code is not an outcome code either.
+    expectTypeOf<'TRANSACTION_EXPIRED'>().not.toMatchTypeOf<StellarTransactionOutcomeErrorCode>();
+    expectTypeOf(
+      new StellarTransactionExpiredError(HASH).code
+    ).toEqualTypeOf<'TRANSACTION_EXPIRED'>();
     expectTypeOf(
       new StellarTransactionFailedError(HASH, 'x').code
     ).toEqualTypeOf<'TRANSACTION_FAILED'>();
@@ -221,6 +240,7 @@ describe('INV-17: the public surface of the three errors', () => {
       ...Object.values(new StellarTransactionFailedError(HASH, 'txFailed', 1, 'AA')),
       ...Object.values(new StellarTransactionConfirmationTimeoutError(HASH, 40_000)),
       ...Object.values(new StellarTransactionAuthorizationRequiredError(SOURCE, [ADMIN])),
+      ...Object.values(new StellarTransactionExpiredError(HASH)),
     ].filter((v) => v !== undefined);
     for (const v of values) {
       const ok =
@@ -229,5 +249,102 @@ describe('INV-17: the public surface of the three errors', () => {
         (Array.isArray(v) && v.every((x) => typeof x === 'string'));
       expect(ok, `unexpected field value ${String(v)}`).toBe(true);
     }
+  });
+});
+
+describe('INV-27: StellarTransactionExpiredError, built directly', () => {
+  const EXPIRED_MESSAGE =
+    'The transaction expired before it was signed, so the network refused it. ' +
+    'Nothing was submitted on chain and no fee was charged. You can send it again.';
+
+  it('INV-27 happy: name, code, txHash and the fixed message', () => {
+    const e = new StellarTransactionExpiredError(HASH);
+    expect(e).toBeInstanceOf(Error);
+    expect(e).toBeInstanceOf(StellarTransactionExpiredError);
+    expect(e.name).toBe('StellarTransactionExpiredError');
+    expect(e.code).toBe('TRANSACTION_EXPIRED');
+    expect(e.txHash).toBe(HASH);
+    expect(e.message).toBe(EXPIRED_MESSAGE);
+    expect(String(e)).toBe(`StellarTransactionExpiredError: ${EXPIRED_MESSAGE}`);
+  });
+
+  it('INV-27: instanceof holds for its own class only, in both directions against the other three', () => {
+    const all = [
+      new StellarTransactionFailedError(HASH, 'txFailed'),
+      new StellarTransactionConfirmationTimeoutError(HASH, 40_000),
+      new StellarTransactionAuthorizationRequiredError(SOURCE, [ADMIN]),
+      new StellarTransactionExpiredError(HASH),
+    ];
+    const classes = [
+      StellarTransactionFailedError,
+      StellarTransactionConfirmationTimeoutError,
+      StellarTransactionAuthorizationRequiredError,
+      StellarTransactionExpiredError,
+    ];
+    const matrix = all.map((e) => classes.map((cls) => e instanceof cls));
+    expect(matrix).toEqual([
+      [true, false, false, false],
+      [false, true, false, false],
+      [false, false, true, false],
+      [false, false, false, true],
+    ]);
+  });
+
+  it('INV-27: no cause and none of the other errors’ fields', () => {
+    const e = new StellarTransactionExpiredError(HASH);
+    for (const field of [
+      'cause',
+      'resultCode',
+      'resultXdr',
+      'ledger',
+      'waitedMs',
+      'sourceAccount',
+      'requiredSigners',
+    ]) {
+      expect(field in e, field).toBe(false);
+    }
+    expect(Object.keys(e).sort()).toEqual(['code', 'name', 'txHash']);
+  });
+
+  it('INV-27 / INV-16: the message says expired and again, and holds no status word, wrapper text, hash or number', () => {
+    const { message } = new StellarTransactionExpiredError(HASH);
+    expect(message).toMatch(/expired/);
+    expect(message).toMatch(/again/);
+    expect(message).not.toMatch(/ERROR|failed to submit|Failed to execute|\d/);
+    expect(message).not.toContain(HASH);
+    expect(message).not.toContain('txTooLate');
+  });
+
+  it('INV-27 / INV-16: two instances with different hashes have the same message', () => {
+    const a = new StellarTransactionExpiredError('aa'.repeat(32));
+    const b = new StellarTransactionExpiredError('bb'.repeat(32));
+    expect(a.message).toBe(b.message);
+    expect(a.txHash).not.toBe(b.txHash);
+  });
+
+  it('INV-27 boundary: an empty hash becomes "unknown"; a long one is kept as given', () => {
+    expect(new StellarTransactionExpiredError('').txHash).toBe('unknown');
+    expect(new StellarTransactionExpiredError('f'.repeat(1_000)).txHash).toBe('f'.repeat(1_000));
+  });
+
+  it.each([undefined, null, 42, {}, ['ab']])(
+    'INV-27 failure: a non-string hash off the wire (%s) becomes "unknown" and construction does not throw',
+    (value) => {
+      const e: unknown = Reflect.construct(StellarTransactionExpiredError, [value]);
+      expect(e).toBeInstanceOf(StellarTransactionExpiredError);
+      expect(e instanceof StellarTransactionExpiredError && e.txHash).toBe('unknown');
+      expect(e instanceof Error && e.message).toBe(EXPIRED_MESSAGE);
+    }
+  );
+
+  it('INV-27 (type level): the hash is the only constructor parameter, and no other error’s field exists', () => {
+    const e = new StellarTransactionExpiredError(HASH);
+    expectTypeOf(e.txHash).toEqualTypeOf<string>();
+    expectTypeOf(e.code).toEqualTypeOf<'TRANSACTION_EXPIRED'>();
+    expectTypeOf<ConstructorParameters<typeof StellarTransactionExpiredError>>().toEqualTypeOf<
+      [txHash: string]
+    >();
+    // @ts-expect-error -- the expired error has no result code; that is the failure error's.
+    expect(e.resultCode).toBeUndefined();
   });
 });
