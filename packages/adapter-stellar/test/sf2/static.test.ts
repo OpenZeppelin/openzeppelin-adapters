@@ -20,6 +20,11 @@ import { installedXdrJson, PINNED_SHA, PKG_DIR, sourceFiles, SRC_DIR } from './h
 const ALL = sourceFiles();
 const SAC = ALL.filter((f) => f.path.startsWith('sac/'));
 
+/** Escapes every RegExp special character so `text` matches literally. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function offenders(pattern: RegExp, files = ALL): string[] {
   return files.flatMap(({ path, text }) =>
     text
@@ -110,7 +115,7 @@ describe('INV-5: the WASM version has one source, the installed package', () => 
     });
 
     it('INV-5 failure: no chunk has the installed encoder version baked in', () => {
-      const version = installedXdrJson().version.replace(/\./g, '\\.');
+      const version = escapeRegExp(installedXdrJson().version);
       const baked = new RegExp(`(^|[^\\d.])${version}(?![\\d.])`);
       for (const file of requireFreshChunks()) {
         expect(readFileSync(join(dist, file), 'utf8'), file).not.toMatch(baked);
@@ -194,7 +199,7 @@ describe('INV-7: the encoder range is ^30.0.0 everywhere, and one version is ins
 
     expect(block).toMatch(
       new RegExp(
-        `'@stellar/stellar-xdr-json':\\n\\s+specifier: \\^30\\.0\\.0\\n\\s+version: ${installedXdrJson().version.replace(/\./g, '\\.')}\\n`
+        `'@stellar/stellar-xdr-json':\\n\\s+specifier: \\^30\\.0\\.0\\n\\s+version: ${escapeRegExp(installedXdrJson().version)}\\n`
       )
     );
   });
