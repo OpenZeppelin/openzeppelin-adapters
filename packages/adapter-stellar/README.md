@@ -116,18 +116,20 @@ The Builder application’s “Customize” step passes an `ExecutionConfig` int
 
 ### Wallet (EOA) transaction outcomes
 
-A wallet write resolves with the transaction hash only after the chain confirms the transaction. Every other ending rejects. Three typed errors are exported from the package root. Each has a stable `code`, so you can branch without matching message text:
+A wallet write resolves with the transaction hash only after the chain confirms the transaction. Every other ending rejects. Four typed errors are exported from the package root. Each has a stable `code`, so you can branch without matching message text:
 
-| Class                                          | `code`                               | Meaning                                                                                                                                              | Hash                   |
-| ---------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `StellarTransactionFailedError`                | `TRANSACTION_FAILED`                 | The chain included the transaction and it failed. The fee was charged and nothing took effect. `resultCode` names the chain's result.                | `txHash`               |
-| `StellarTransactionConfirmationTimeoutError`   | `TRANSACTION_CONFIRMATION_TIMEOUT`   | Submitted, but not confirmed within 40 seconds. The outcome is unknown: the transaction may still succeed.                                           | `txHash`               |
-| `StellarTransactionAuthorizationRequiredError` | `TRANSACTION_AUTHORIZATION_REQUIRED` | Refused before the wallet was asked to sign. The transaction needs an authorization from `requiredSigners`, which the connected account cannot give. | none; nothing was sent |
+| Class                                          | `code`                               | Meaning                                                                                                                                                                                             | Hash                    |
+| ---------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `StellarTransactionFailedError`                | `TRANSACTION_FAILED`                 | The chain included the transaction and it failed. The fee was charged and nothing took effect. `resultCode` names the chain's result.                                                               | `txHash`                |
+| `StellarTransactionConfirmationTimeoutError`   | `TRANSACTION_CONFIRMATION_TIMEOUT`   | Submitted, but not confirmed within 40 seconds. The outcome is unknown: the transaction may still succeed.                                                                                          | `txHash`                |
+| `StellarTransactionAuthorizationRequiredError` | `TRANSACTION_AUTHORIZATION_REQUIRED` | Refused before the wallet was asked to sign. The transaction needs an authorization from `requiredSigners`, which the connected account cannot give.                                                | none; nothing was sent  |
+| `StellarTransactionExpiredError`               | `TRANSACTION_EXPIRED`                | The wallet approval took longer than the transaction's window of about 30 seconds, so the network refused the submission. Nothing landed on chain and no fee was charged. Sending it again is safe. | `txHash`, for logs only |
 
 ```typescript
 import {
   StellarTransactionAuthorizationRequiredError,
   StellarTransactionConfirmationTimeoutError,
+  StellarTransactionExpiredError,
   StellarTransactionFailedError,
 } from '@openzeppelin/adapter-stellar';
 
@@ -140,6 +142,8 @@ try {
     // Outcome unknown: look up error.txHash before offering a retry.
   } else if (error instanceof StellarTransactionAuthorizationRequiredError) {
     // Nothing was sent: error.requiredSigners must authorize, not the connected wallet.
+  } else if (error instanceof StellarTransactionExpiredError) {
+    // Nothing landed on chain: show error.message and offer to send it again.
   }
 }
 ```
@@ -147,10 +151,11 @@ try {
 If the adapter can end up bundled more than once in your app, compare `error.code` instead of using `instanceof`.
 
 - **A failed transaction and an unconfirmed one are different errors.** After a timeout, check the transaction by its hash before you retry, or the same change can be sent twice.
-- **The status callback** ends on `error` in all three cases. For the first two it carries `{ txHash, message }`. For the refusal it carries `{ message }`, and `pendingSignature` is never reported. A callback that throws after submission is logged and dropped; it does not change the outcome.
+- **The status callback** ends on `error` in all four cases. For a failed or unconfirmed transaction it carries `{ txHash, message }`. For the pre-sign refusal and the expired error it carries `{ message }` only. After a pre-sign refusal `pendingSignature` is never reported. A callback that throws after submission is logged and dropped; it does not change the outcome.
 - **The pre-sign check** reads only what preparing the transaction returned and makes no network call. `requiredSigners` holds G… or C… addresses, or `unknown` for an entry whose address could not be read. It refuses, for example, an admin transfer sent from a wallet that is not the admin, or for an admin that is a contract.
 - **Drop `cause` before you serialise a timeout error** into a report or a log store. It holds the last failed status read and is meant for logs. It can be a plain object and can include transport details such as the RPC URL.
-- Errors before submission (no wallet, signature rejected, simulation failed, submission refused) keep their existing messages.
+- **An expired transaction is safe to send again.** The transaction is built valid for 30 seconds, and the network can stop accepting it a few seconds before that. If the wallet approval comes too late, the RPC refuses the submission as too late (`txTooLate`), so nothing landed on chain and no fee was charged. Sending again cannot apply the change twice: a new call builds a new transaction and asks the wallet again. The adapter does not retry on its own. The message is fixed and can be shown as is: "The transaction expired before it was signed, so the network refused it. Nothing was submitted on chain and no fee was charged. You can send it again." `txHash` is on the error and in the error log line, for tracing the refused submission; it is not in the status, because no explorer will ever find it.
+- Other errors before submission (no wallet, signature rejected, simulation failed, a submission refused for any reason other than `txTooLate`) keep their existing messages.
 
 The relayer strategy is not affected.
 

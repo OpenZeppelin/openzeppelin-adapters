@@ -4,7 +4,8 @@
 
 Read and transfer the admin of Stellar Asset Contracts through the access-control service, and
 stop wallet execution from reporting success for a transaction that failed or was never
-confirmed (#110).
+confirmed (#110). A wallet transaction approved too late now gets its own error that says it can
+be sent again.
 
 **What you need to do**
 
@@ -18,6 +19,11 @@ confirmed (#110).
 3. **To see the new fields in your types, use `@openzeppelin/ui-types` 3.7.0.** The peer range is
    unchanged. With 3.5 or 3.6 your app still type-checks against this release, and the new fields
    are there at run time, but the types do not show them.
+4. **Stop matching "Transaction failed to submit: ERROR" for a late approval.** A wallet
+   transaction approved after its window of about 30 seconds now rejects with
+   `StellarTransactionExpiredError`. It still rejects, so code that catches errors keeps working.
+   Code that matched the 7.0.0 text for this case should check the class or
+   `code === 'TRANSACTION_EXPIRED'` instead.
 
 **Stellar Asset Contracts in the access-control service**
 
@@ -79,15 +85,18 @@ below refuses it.
 
 **Wallet execution (`eoa`)**
 
-Three new error classes are exported from the package root, with a stable `code` to switch on:
+Four new error classes are exported from the package root, with a stable `code` to switch on:
 
-| Class                                          | `code`                               | When                                                                                                                                                 | Fields                                                            |
-| ---------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `StellarTransactionFailedError`                | `TRANSACTION_FAILED`                 | The chain included the transaction and reports it failed. The fee was charged and nothing took effect.                                               | `txHash`, `resultCode` (e.g. `txFailed`), `resultXdr?`, `ledger?` |
-| `StellarTransactionConfirmationTimeoutError`   | `TRANSACTION_CONFIRMATION_TIMEOUT`   | The transaction was submitted but no answer arrived within 40 seconds. It may still succeed.                                                         | `txHash`, `waitedMs`, `cause?`                                    |
-| `StellarTransactionAuthorizationRequiredError` | `TRANSACTION_AUTHORIZATION_REQUIRED` | Before signing: the prepared transaction needs an authorization from someone other than the connected account, which a wallet signature cannot give. | `sourceAccount`, `requiredSigners`                                |
+| Class                                          | `code`                               | When                                                                                                                                                            | Fields                                                            |
+| ---------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `StellarTransactionFailedError`                | `TRANSACTION_FAILED`                 | The chain included the transaction and reports it failed. The fee was charged and nothing took effect.                                                          | `txHash`, `resultCode` (e.g. `txFailed`), `resultXdr?`, `ledger?` |
+| `StellarTransactionConfirmationTimeoutError`   | `TRANSACTION_CONFIRMATION_TIMEOUT`   | The transaction was submitted but no answer arrived within 40 seconds. It may still succeed.                                                                    | `txHash`, `waitedMs`, `cause?`                                    |
+| `StellarTransactionAuthorizationRequiredError` | `TRANSACTION_AUTHORIZATION_REQUIRED` | Before signing: the prepared transaction needs an authorization from someone other than the connected account, which a wallet signature cannot give.            | `sourceAccount`, `requiredSigners`                                |
+| `StellarTransactionExpiredError`               | `TRANSACTION_EXPIRED`                | At submission: the wallet approval came too late for the transaction's 30-second window, so the RPC refused it. Nothing landed on chain and no fee was charged. | `txHash`                                                          |
 
 The type `StellarTransactionOutcomeErrorCode` (the first two codes) is exported as well.
+`TRANSACTION_EXPIRED` is not part of it, because an expired transaction was never accepted for
+processing.
 
 - **Failed or unconfirmed transactions reject.** In 7.0.0 both resolved with the hash and reported
   `success`. Now the call rejects with one of the first two errors, and the status callback ends on
@@ -110,8 +119,19 @@ The type `StellarTransactionOutcomeErrorCode` (the first two codes) is exported 
   is logged and dropped, and the call still resolves or rejects with the real outcome.
 - **Drop `cause` before you serialise the timeout error.** It holds the last failed status read,
   for logs only. It can be a plain object and can include transport details such as the RPC URL.
-- Errors before submission (no wallet, user rejected the signature, simulation failed, the RPC
-  refused the submission) are unchanged.
+- **A late approval has its own error.** The transaction is built valid for 30 seconds, and the
+  network can stop accepting it a few seconds before that. When the wallet approval comes too
+  late, the RPC refuses the submission (result code `txTooLate`), and the call now rejects with
+  `StellarTransactionExpiredError`, not wrapped. In 7.0.0 it rejected with "Failed to execute
+  Stellar EOA transaction: Transaction failed to submit: ERROR". The message is fixed: "The
+  transaction expired before it was signed, so the network refused it. Nothing was submitted on
+  chain and no fee was charged. You can send it again." Sending again needs a new wallet approval;
+  the adapter does not retry on its own, and the 30-second window is unchanged. `txHash` names the
+  refused transaction for logs and bug reports: it is on the error and in the error log line, but
+  not in the status, which ends on `error` with `{ message }` only, because no explorer will ever
+  find that hash.
+- Other errors before submission (no wallet, user rejected the signature, simulation failed, the
+  RPC refused the submission for any reason other than `txTooLate`) are unchanged.
 
 The relayer execution path is unchanged.
 
