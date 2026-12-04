@@ -33,6 +33,7 @@ function offenders(pattern: RegExp, files = ALL): string[] {
 describe('source scan', () => {
   it('scans the real SAC module', () => {
     expect(SAC.map((f) => f.path).sort()).toEqual([
+      'sac/mutability.ts',
       'sac/spec-cache.ts',
       'sac/spec-source.ts',
       'sac/xdr.ts',

@@ -17,6 +17,7 @@ import type {
 } from '@openzeppelin/ui-types';
 import { logger, userRpcConfigService } from '@openzeppelin/ui-utils';
 
+import { getSacFunctionModifiesState, isStellarAssetContract } from '../sac/mutability';
 import { parseStellarInput } from '../transform';
 import { formatStellarFunctionResult } from '../transform/output-formatter';
 import { convertStellarTypeToScValType } from '../utils';
@@ -105,8 +106,41 @@ async function createSimulationTransaction(
 }
 
 /**
- * Determines if a Stellar contract function modifies state by simulating it
- * and checking for state changes.
+ * For a function of a Stellar Asset Contract, returns whether it modifies state according
+ * to the SAC interface. Returns `undefined` when the name is not a SAC function, the
+ * contract is not a SAC, or detection fails; the caller then simulates as for any contract.
+ */
+async function getSacModifiesState(
+  contractAddress: string,
+  functionName: string,
+  networkConfig: StellarNetworkConfig
+): Promise<boolean | undefined> {
+  const modifiesState = getSacFunctionModifiesState(functionName);
+  // Only a SAC function name costs a ledger read; any other function goes straight to simulation.
+  if (modifiesState === undefined) {
+    return undefined;
+  }
+
+  try {
+    if (!(await isStellarAssetContract(contractAddress, networkConfig))) {
+      return undefined;
+    }
+  } catch (error) {
+    logger.warn(
+      'checkStellarFunctionStateMutability',
+      `[Check ${functionName}] Could not tell whether ${contractAddress} is a SAC; simulating instead:`,
+      error
+    );
+    return undefined;
+  }
+
+  return modifiesState;
+}
+
+/**
+ * Determines if a Stellar contract function modifies state. A function of a Stellar
+ * Asset Contract takes the answer from the SAC interface; any other function is
+ * simulated and checked for state changes.
  *
  * @param contractAddress Address of the contract.
  * @param functionName Name of the function to check.
@@ -131,6 +165,21 @@ export async function checkStellarFunctionStateMutability(
       Address.fromString(contractAddress);
     } catch {
       throw new Error(`Invalid Stellar contract address provided: ${contractAddress}`);
+    }
+
+    // --- Stellar Asset Contract: known interface, no simulation --- //
+    const sacModifiesState = await getSacModifiesState(
+      contractAddress,
+      functionName,
+      networkConfig
+    );
+    if (sacModifiesState !== undefined) {
+      logger.info(
+        'checkStellarFunctionStateMutability',
+        `[Check ${functionName}] SAC function, state mutability from the SAC interface:`,
+        { modifiesState: sacModifiesState }
+      );
+      return sacModifiesState;
     }
 
     // --- Get Soroban RPC Server --- //

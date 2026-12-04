@@ -117,6 +117,10 @@ The adapter now loads the Stellar Asset Contract spec from commit
 - The `to` input of `transfer` is a muxed address (`muxed_address`). It takes `G…` and `C…`
   addresses as before, and also `M…` muxed account addresses.
 - `admin`, `set_admin` and the other functions are unchanged.
+- Whether a SAC function reads or writes now comes from the SAC interface, not from a simulation.
+  `trust` is listed with the write functions; a simulation saw no change and classed it as a read,
+  which hid it in UI Builder. The native SAC's `admin` is listed as a read; it was classed as a
+  write. Contracts other than SACs are classified as before.
 
 The spec stays pinned to a commit, never a branch. The encoder's WASM still comes from `unpkg.com`,
 at the version of `@stellar/stellar-xdr-json` installed in your app. If the spec or the WASM cannot
