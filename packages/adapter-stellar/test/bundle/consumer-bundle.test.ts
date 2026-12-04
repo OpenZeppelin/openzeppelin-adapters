@@ -180,6 +180,83 @@ describe('INV-25: one SDK in the bundle, and it is the adapter’s', () => {
   }, 60_000);
 });
 
+describe('SDK subpath imports build with the fragment', () => {
+  // What `stellar contract bindings typescript` generates imports from these subpaths.
+  const SUBPATH_ENTRY = [
+    "import * as sdk from '@stellar/stellar-sdk';",
+    "import { Client, Spec } from '@stellar/stellar-sdk/contract';",
+    "import { Server } from '@stellar/stellar-sdk/rpc';",
+    "import { Client as AxiosClient } from '@stellar/stellar-sdk/axios/contract';",
+    'export const marker = sdk.VERSION_MARKER ?? null;',
+    'export const kinds = [typeof Client, typeof Spec, typeof Server, typeof AxiosClient];',
+    'export const sameSpec = Spec === sdk.contract.Spec;',
+    '',
+  ].join('\n');
+  const adapterSdkDir = path.resolve(aliasTarget, '..', '..', '..');
+
+  async function buildSubpathApp(resolve: typeof fragment.resolve) {
+    const { root, entry } = appWithOwnSdk(SUBPATH_ENTRY);
+    const outDir = path.join(root, 'dist');
+    const result = await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      resolve,
+      build: { outDir, minify: false, lib: { entry, formats: ['es'], fileName: 'app' } },
+    });
+    return { outDir, all: chunks(result) };
+  }
+
+  it('production build: root and subpath imports all resolve into the adapter’s SDK copy, and run', async () => {
+    const { outDir, all } = await buildSubpathApp(fragment.resolve);
+
+    const moduleIds = all.flatMap((c) => c.moduleIds);
+    const sdkModules = moduleIds.filter((id) => id.includes('/@stellar/stellar-sdk/'));
+    expect(sdkModules.filter((id) => !id.startsWith(adapterSdkDir + path.sep))).toEqual([]);
+    // Barrel index files can be dropped from the module list, so look for any module below
+    // each subpath's directory.
+    for (const dir of ['lib/esm/contract', 'lib/axios/esm/contract']) {
+      const prefix = path.join(adapterSdkDir, dir) + path.sep;
+      expect(
+        sdkModules.some((id) => id.startsWith(prefix)),
+        dir
+      ).toBe(true);
+    }
+    expect(all.map((c) => c.code).join('\n')).not.toContain(ROOT_SDK_MARKER);
+
+    const [built] = readdirSync(outDir).filter((f) => /^app\.m?js$/.test(f));
+    const app: { marker: unknown; kinds: string[]; sameSpec: boolean } = await import(
+      /* @vite-ignore */ path.join(outDir, built)
+    );
+    expect(app.marker).toBeNull();
+    expect(app.kinds).toEqual(['function', 'function', 'function', 'function']);
+    // The root import and the subpath import are one SDK, so their classes are the same.
+    expect(app.sameSpec).toBe(true);
+  }, 120_000);
+
+  it('failure control: with only the root key (the alias before this fix), the subpath import fails the build', async () => {
+    await expect(
+      buildSubpathApp({
+        ...fragment.resolve,
+        alias: { '@stellar/stellar-sdk': aliasTarget },
+      })
+    ).rejects.toThrow(/index\.js\/contract/);
+  }, 120_000);
+
+  it('failure control: the same keys with the root first fail the build too, so the order matters', async () => {
+    const alias = fragment.resolve?.alias;
+    const entries = Object.entries(alias && !Array.isArray(alias) ? alias : {});
+    const rootFirst = Object.fromEntries([
+      ...entries.filter(([find]) => find === '@stellar/stellar-sdk'),
+      ...entries.filter(([find]) => find !== '@stellar/stellar-sdk'),
+    ]);
+
+    await expect(buildSubpathApp({ ...fragment.resolve, alias: rootFirst })).rejects.toThrow(
+      /index\.js\//
+    );
+  }, 120_000);
+});
+
 describe('INV-26: @stellar/stellar-base is not in a browser bundle', () => {
   it('INV-26: the wallet kit exports the adapter imports bundle for the browser without stellar-base', async () => {
     const root = tempDir('inv26-');

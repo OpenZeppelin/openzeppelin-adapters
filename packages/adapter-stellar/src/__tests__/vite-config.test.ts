@@ -18,9 +18,10 @@ describe('getStellarViteConfig', () => {
 
     // SDK 16 declares exports['.'].import = ./lib/esm/index.js; require.resolve gives lib/cjs.
     const cjsEntry = require.resolve('@stellar/stellar-sdk');
-    expect(config.resolve?.alias).toEqual({
-      '@stellar/stellar-sdk': path.resolve(path.dirname(cjsEntry), '../esm/index.js'),
-    });
+    const alias = config.resolve?.alias;
+    expect(
+      alias && !Array.isArray(alias) ? Reflect.get(alias, '@stellar/stellar-sdk') : undefined
+    ).toBe(path.resolve(path.dirname(cjsEntry), '../esm/index.js'));
     expect(config.resolve?.dedupe).toEqual([
       '@stellar/stellar-sdk',
       '@creit.tech/stellar-wallets-kit',
@@ -64,7 +65,9 @@ describe('INV-8: alias target lookup', () => {
     noEsmFile?: boolean;
   }
 
-  async function aliasFor(fake: FakeSdk): Promise<{ alias: unknown; sdkDir: string }> {
+  async function aliasFor(
+    fake: FakeSdk
+  ): Promise<{ alias: unknown; all: Record<string, string>; sdkDir: string }> {
     // Inside the package (under node_modules/.cache, which git ignores) so Vite will serve it.
     const cacheDir = path.join(__dirname, '..', '..', 'node_modules', '.cache');
     mkdirSync(cacheDir, { recursive: true });
@@ -95,9 +98,10 @@ describe('INV-8: alias target lookup', () => {
       /* @vite-ignore */ path.join(root, 'vite-config.ts')
     );
     const alias = mod.getStellarViteConfig().resolve?.alias;
+    const all: Record<string, string> = alias && !Array.isArray(alias) ? { ...alias } : {};
     return {
-      alias:
-        alias && !Array.isArray(alias) ? Reflect.get(alias, '@stellar/stellar-sdk') : undefined,
+      alias: all['@stellar/stellar-sdk'],
+      all,
       sdkDir: realpathSync(sdkDir),
     };
   }
@@ -159,6 +163,62 @@ describe('INV-8: alias target lookup', () => {
       files: { 'lib/package.json': '[]' },
     });
     expect(alias).toBe(path.join(sdkDir, 'lib/esm/index.js'));
+  });
+
+  it('subpath imports: every exported subpath of the real SDK gets its own key, mapped to its declared ESM file', () => {
+    const alias = getStellarViteConfig().resolve?.alias;
+    const all: Record<string, string> = alias && !Array.isArray(alias) ? { ...alias } : {};
+    const expected = Object.fromEntries(
+      Object.entries(realManifest.exports as Record<string, { import: string }>).map(
+        ([subpath, entry]) => [
+          subpath === '.' ? '@stellar/stellar-sdk' : `@stellar/stellar-sdk/${subpath.slice(2)}`,
+          path.resolve(realSdkDir, entry.import),
+        ]
+      )
+    );
+
+    expect(all).toEqual(expected);
+    expect(Object.keys(all)).toContain('@stellar/stellar-sdk/contract');
+  });
+
+  it('subpath imports: no key comes after a shorter key that would capture it, and the root is last', () => {
+    const alias = getStellarViteConfig().resolve?.alias;
+    const keys = Object.keys(alias && !Array.isArray(alias) ? alias : {});
+
+    expect(keys.at(-1)).toBe('@stellar/stellar-sdk');
+    keys.forEach((key, index) => {
+      const capturedBy = keys.slice(0, index).filter((earlier) => key.startsWith(`${earlier}/`));
+      expect(capturedBy, key).toEqual([]);
+    });
+  });
+
+  it('subpath imports: fake SDK, ordering, CommonJS fallback and pattern keys', async () => {
+    const { all, sdkDir } = await aliasFor({
+      exports: {
+        '.': { import: './lib/esm/index.js', require: './lib/cjs/index.js' },
+        './a': { import: './lib/esm/a.js', require: './lib/cjs/a.js' },
+        './a/b': { import: './lib/esm/a/b.js', require: './lib/cjs/a/b.js' },
+        // Declared ESM file missing: Node's resolution (the CommonJS file) is used instead.
+        './c': { import: './lib/esm/c.js', require: './lib/cjs/c.js' },
+        // Neither condition resolves: no key of its own.
+        './d': { import: './lib/esm/d.js', require: './lib/cjs/d.js' },
+        './p/*': { import: './lib/esm/p/*.js' },
+      },
+      files: {
+        'lib/esm/a.js': 'export {};',
+        'lib/esm/a/b.js': 'export {};',
+        'lib/cjs/a.js': 'module.exports = {};',
+        'lib/cjs/a/b.js': 'module.exports = {};',
+        'lib/cjs/c.js': 'module.exports = {};',
+      },
+    });
+
+    expect(Object.entries(all)).toEqual([
+      ['@stellar/stellar-sdk/a/b', path.join(sdkDir, 'lib/esm/a/b.js')],
+      ['@stellar/stellar-sdk/a', path.join(sdkDir, 'lib/esm/a.js')],
+      ['@stellar/stellar-sdk/c', path.join(sdkDir, 'lib/cjs/c.js')],
+      ['@stellar/stellar-sdk', path.join(sdkDir, 'lib/esm/index.js')],
+    ]);
   });
 
   it('INV-8 boundary: the fragment keeps its keys', () => {
