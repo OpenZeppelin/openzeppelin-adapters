@@ -246,8 +246,18 @@ function buildFailedError(
 function isRefusedAsTooLate(sendResult: StellarRpc.Api.SendTransactionResponse): boolean {
   // INV-25: the status is checked before the result is touched.
   if (sendResult.status !== 'ERROR') return false;
-  const resultCode = readOrUndefined(() => sendResult.errorResult?.result().switch().name);
-  return resultCode === TOO_LATE_RESULT_CODE;
+  return readRefusalResultCode(sendResult) === TOO_LATE_RESULT_CODE;
+}
+
+/**
+ * The result code name the RPC sent with a refused submission, e.g. "txBadSeq", or undefined
+ * when it sent none or it cannot be read. Never throws. Reads the outer result only (D17).
+ */
+function readRefusalResultCode(
+  sendResult: StellarRpc.Api.SendTransactionResponse
+): string | undefined {
+  const name = readOrUndefined(() => sendResult.errorResult?.result().switch().name);
+  return typeof name === 'string' && name.length > 0 ? name : undefined;
 }
 
 /** Runs a read that may throw on unexpected data; a throw becomes `undefined`. */
@@ -423,6 +433,18 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
         if (isRefusedAsTooLate(sendResult)) {
           throw new StellarTransactionExpiredError(sendResult.hash);
         }
+        // INV-29: any other refusal keeps its 7.0.0 error, and the log gains one warning with
+        // the network's reason, so it can be diagnosed. Status and code only (INV-16); guarded,
+        // so a logger that throws cannot change the error below.
+        const status = sendResult.status;
+        const resultCode = readRefusalResultCode(sendResult) ?? UNKNOWN_RESULT_CODE;
+        logSafely(() =>
+          logger.warn(
+            SYSTEM_LOG_TAG,
+            `The network refused the transaction: status ${status}, result code ${resultCode}`,
+            { status, resultCode }
+          )
+        );
         throw new Error(`Transaction failed to submit: ${sendResult.status}`);
       }
 

@@ -2539,3 +2539,34 @@ describe('INV-18 (rev 3): everything before submission still ends as in 7.0.0', 
     expect(h.sendTransaction).not.toHaveBeenCalled();
   });
 });
+
+// =============================================================================================
+// Refusal Warning (invariants revision 4)
+// =============================================================================================
+
+describe('INV-29: another refusal logs one warning with the network’s result code, and changes nothing else', () => {
+  it('INV-29 (spec scenario 15): ERROR with txBadSeq logs one warning with the status and the code, before the 7.0.0 error line; the ending is 7.0.0', async () => {
+    sendAnswers({ status: 'ERROR', errorResultXdr: resultFor('txBadSeq').toXDR('base64') });
+    const r = run();
+    const error = await rejection(r);
+    const inner = 'Transaction failed to submit: ERROR';
+
+    expect(h.logger.warn).toHaveBeenCalledTimes(1);
+    const warning = logged(h.logger.warn)[0];
+    expect(warning).toContain('txBadSeq');
+    expect(warning).toContain('ERROR');
+    expect(h.logger.error).toHaveBeenCalledTimes(1);
+    expect(h.logger.warn.mock.invocationCallOrder[0]).toBeLessThan(
+      h.logger.error.mock.invocationCallOrder[0]
+    );
+
+    expect(error).not.toBeInstanceOf(StellarTransactionExpiredError);
+    expect(messageOf(error)).toBe(GENERIC_PREFIX + inner);
+    expect(messageOf(causeOf(error))).toBe(inner);
+    expect(r.calls).toEqual([
+      ['pendingSignature', {}],
+      ['pendingConfirmation', {}],
+      ['error', {}],
+    ]);
+  });
+});
