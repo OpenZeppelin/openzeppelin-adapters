@@ -131,7 +131,13 @@ processing.
   not in the status, which ends on `error` with `{ message }` only, because no explorer will ever
   find that hash.
 - Other errors before submission (no wallet, user rejected the signature, simulation failed, the
-  RPC refused the submission for any reason other than `txTooLate`) are unchanged.
+  RPC refused the submission for any reason other than `txTooLate`) are unchanged: same error,
+  message and status. One thing is added to the log: when the RPC refuses a submission for any
+  reason other than `txTooLate`, the adapter now logs one warning before the existing error line.
+  Its data is `{ status, resultCode }`: the RPC's status (for example `ERROR` or
+  `TRY_AGAIN_LATER`) and the network's result code (for example `txBadSeq`), or `unknown` when
+  the response has none that can be read. It holds no hash, XDR or RPC text. In 7.0.0 the result
+  code was dropped, so a refused submission could not be diagnosed from the log.
 
 The relayer execution path is unchanged.
 
