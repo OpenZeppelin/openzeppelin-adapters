@@ -284,7 +284,7 @@ const { id: txHash } = await service.transferAdminRole(sacAddress, newAdmin, und
 - **Success means confirmed.** The call resolves after the chain confirms the transaction. Read the admin again with `getAdminInfo` to show the new one. A failure on chain, or no confirmation in time, rejects with the typed errors in that section, passed through unchanged.
 - **Not available on a SAC.** `grantRole`, `revokeRole`, `transferOwnership`, `acceptOwnership` and `acceptAdminTransfer` reject with `UnsupportedContractFeatures`. So does `transferAdminRole` on native XLM, which has no admin. Nothing is sent.
 
-**Contract type read for every contract.** To recognise a SAC, the service reads each contract's type once per service instance. For a contract that is not a SAC, the answers are the same as before while the RPC is healthy. When the RPC cannot answer that read, `getCapabilities`, `getAdminInfo`, `getAdminAccount`, `getExpirationMetadata(…, 'admin')`, `exportSnapshot` and every write reject with `OperationFailed`, a relayer write included.
+**Contract type read for every contract.** To recognise a SAC, the service reads each contract's type once per service instance. For a contract that is not a SAC, the answers are the same as before while the RPC is healthy. When the RPC cannot answer that read, or the contract is not found on the network, `getCapabilities`, `getAdminInfo`, `getAdminAccount`, `getExpirationMetadata(…, 'admin')`, `exportSnapshot` and every write reject with `OperationFailed`, a relayer write included.
 
 ---
 

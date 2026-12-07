@@ -145,7 +145,8 @@ The relayer execution path is unchanged.
 **Changed for contracts that are not Stellar Asset Contracts**
 
 With a healthy RPC, every access-control read and write returns what it did in 7.0.0, and no result
-carries a SAC flag or `labels`. These changes show only when the RPC cannot answer:
+carries a SAC flag or `labels`. These changes show only when the RPC cannot answer, or the contract
+is not found on the network:
 
 - **Five reads reject where they used to answer.** `getCapabilities`, `getAdminInfo`,
   `getAdminAccount`, `getExpirationMetadata(…, 'admin')` and `exportSnapshot` read the contract's
