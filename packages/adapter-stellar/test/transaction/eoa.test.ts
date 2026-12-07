@@ -1867,7 +1867,8 @@ function causeOf(e: unknown): unknown {
  * INV-29 (rev 4): exactly one warning for the call, tagged, before the 7.0.0 error line, whose
  * data is the status as received and the result code, and nothing else: no hash, no XDR. The
  * sentence around the two values is not API (invariants Out of Scope), so only "names both" is
- * pinned for it.
+ * pinned for it, and that it calls no status a refusal: `DUPLICATE` means the RPC already holds
+ * the transaction, which may still land (re-review nit 4, 2026-12-05).
  */
 function expectRefusalWarning(status: unknown, resultCode: string): void {
   expect(h.logger.warn).toHaveBeenCalledTimes(1);
@@ -1876,6 +1877,7 @@ function expectRefusalWarning(status: unknown, resultCode: string): void {
   expect(typeof text).toBe('string');
   expect(String(text)).toContain(String(status));
   expect(String(text)).toContain(resultCode);
+  expect(String(text)).not.toMatch(/refus/i);
   expect(data).toStrictEqual({ status, resultCode });
   expect(rest).toEqual([]);
   // INV-16 (rev 4): no transaction hash, whatever the response carried.

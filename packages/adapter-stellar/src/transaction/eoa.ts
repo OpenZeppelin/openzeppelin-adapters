@@ -441,7 +441,7 @@ export class EoaExecutionStrategy implements ExecutionStrategy {
         logSafely(() =>
           logger.warn(
             SYSTEM_LOG_TAG,
-            `The network refused the transaction: status ${status}, result code ${resultCode}`,
+            `The network did not accept the transaction: status ${status}, result code ${resultCode}`,
             { status, resultCode }
           )
         );
