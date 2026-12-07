@@ -11,7 +11,7 @@ overrides:
   '@paulmillr/qr': npm:qr@^0.5.0
   '@types/react': ^19.1.8
   react-hook-form: 7.80.0
-  '@openzeppelin/ui-types': ^3.5.2
+  '@openzeppelin/ui-types': ^3.7.0
   '@types/node': 25.9.1
   '@wagmi/core': ^2.20.3
   glob: ^11.1.0
@@ -176,8 +176,8 @@ importers:
         specifier: ^3.3.2
         version: 3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@19.2.4))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -261,8 +261,8 @@ importers:
         specifier: ^3.3.2
         version: 3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@18.3.1))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -373,8 +373,8 @@ importers:
         specifier: ^3.3.2
         version: 3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@19.2.4))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -443,8 +443,8 @@ importers:
         specifier: ^3.3.2
         version: 3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@19.2.4))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -485,8 +485,8 @@ importers:
   packages/adapter-runtime-utils:
     devDependencies:
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@types/node':
         specifier: 25.9.1
         version: 25.9.1
@@ -528,8 +528,8 @@ importers:
         specifier: workspace:*
         version: link:../adapter-runtime-utils
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -592,8 +592,8 @@ importers:
         specifier: ^3.9.0
         version: 3.9.0(@babel/runtime@7.29.7)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
       '@openzeppelin/ui-types':
-        specifier: ^3.5.2
-        version: 3.5.2
+        specifier: ^3.7.0
+        version: 3.7.0
       '@openzeppelin/ui-utils':
         specifier: ^4.0.1
         version: 4.0.1
@@ -1627,8 +1627,8 @@ packages:
     resolution: {integrity: sha512-RGsMf4SARvzHJr0VesNss8JVgRGvqEINcK/e2XFXJb6QvkmaPzOoJylJGrMn5IevI0JWsyAXzhSrGRLmlBKpbg==}
     engines: {node: '>=20.19.0'}
 
-  '@openzeppelin/ui-types@3.5.2':
-    resolution: {integrity: sha512-4fVfhHlzwK6MzpAGws3XJVQ5ynQRXIlJmrJdWU/Num88roe2rZ+9h7a9AM884i0BcEr0I1XPaxFuRKrj3l3qyg==}
+  '@openzeppelin/ui-types@3.7.0':
+    resolution: {integrity: sha512-p1MosD8Rb1UPrFrjxomUhJCiFXGmomAfUqUPiktDOXzKEVgA6vMTNA5Fu7+r+Jh4SyL0i/JpsuYY69iu9XLTkA==}
 
   '@openzeppelin/ui-utils@4.0.1':
     resolution: {integrity: sha512-EHw2q4ZD2hE+vbpDsmY3AV6Kb88yFHviAHlKiLxPS/cJboawtGPoexIwGE90f6uKhUmcGjax53GQTmPDnjWJxg==}
@@ -9532,7 +9532,7 @@ snapshots:
 
   '@openzeppelin/ui-components@3.9.0(@babel/runtime@7.29.7)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)':
     dependencies:
-      '@openzeppelin/ui-types': 3.5.2
+      '@openzeppelin/ui-types': 3.7.0
       '@openzeppelin/ui-utils': 4.0.1
       '@radix-ui/react-accordion': 1.2.12(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@radix-ui/react-checkbox': 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -9574,7 +9574,7 @@ snapshots:
 
   '@openzeppelin/ui-components@3.9.0(@babel/runtime@7.29.7)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)':
     dependencies:
-      '@openzeppelin/ui-types': 3.5.2
+      '@openzeppelin/ui-types': 3.7.0
       '@openzeppelin/ui-utils': 4.0.1
       '@radix-ui/react-accordion': 1.2.12(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@radix-ui/react-checkbox': 1.3.3(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -9624,7 +9624,7 @@ snapshots:
   '@openzeppelin/ui-react@3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@18.3.1))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)':
     dependencies:
       '@openzeppelin/ui-components': 3.9.0(@babel/runtime@7.29.7)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@5.9.3)
-      '@openzeppelin/ui-types': 3.5.2
+      '@openzeppelin/ui-types': 3.7.0
       '@openzeppelin/ui-utils': 4.0.1
       '@tanstack/react-query': 5.91.2(react@18.3.1)
       lucide-react: 0.510.0(react@18.3.1)
@@ -9641,7 +9641,7 @@ snapshots:
   '@openzeppelin/ui-react@3.3.2(@babel/runtime@7.29.7)(@tanstack/react-query@5.91.2(react@19.2.4))(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)':
     dependencies:
       '@openzeppelin/ui-components': 3.9.0(@babel/runtime@7.29.7)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@5.9.3)
-      '@openzeppelin/ui-types': 3.5.2
+      '@openzeppelin/ui-types': 3.7.0
       '@openzeppelin/ui-utils': 4.0.1
       '@tanstack/react-query': 5.91.2(react@19.2.4)
       lucide-react: 0.510.0(react@19.2.4)
@@ -9657,11 +9657,11 @@ snapshots:
 
   '@openzeppelin/ui-tailwind-utils@0.1.1': {}
 
-  '@openzeppelin/ui-types@3.5.2': {}
+  '@openzeppelin/ui-types@3.7.0': {}
 
   '@openzeppelin/ui-utils@4.0.1':
     dependencies:
-      '@openzeppelin/ui-types': 3.5.2
+      '@openzeppelin/ui-types': 3.7.0
       clsx: 2.1.1
       tailwind-merge: 3.5.0
       uuid: 14.0.2
