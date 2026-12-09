@@ -1,0 +1,13 @@
+{
+  "note": "The one live check of 007 SF-3 (spec scenario 16, 2026-12-05): an unsigned transaction whose time bounds had already passed, sent once to Stellar Testnet by SF-3 Code. rawResponseBody is the JSON-RPC answer exactly as received. The transaction was never applied: the source sequence did not move and getTransaction later read NOT_FOUND. feeCharged in the result is core's computed fee, not a charge. Copied from the private artifacts evidence file so CI can replay it offline. Never send it again.",
+  "network": "Test SDF Network ; September 2015",
+  "sentAt": "2026-12-05T22:53:12.648Z",
+  "timeBounds": {
+    "minTime": "0",
+    "maxTime": "1796511072"
+  },
+  "clockAtBuildSeconds": 1796511192,
+  "signatures": 0,
+  "envelopeXdr": "AAAAAgAAAADrRiZcJVPgngJB+CH92HiAlyACtRvo9zzUyoyvJhNV3QAAGL8AXHxsAAAABAAAAAEAAAAAAAAAAAAAAABrFJVgAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABpHEvp/2xmWVGubayAMbwb8Zxv3sg2Ov7mQhsMU4QZDkAAAAFYWRtaW4AAAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAYAAAABpHEvp/2xmWVGubayAMbwb8Zxv3sg2Ov7mQhsMU4QZDkAAAAUAAAAAQAAAAAAAhGpAAAAAAAAAAAAAAAAAAAYWwAAAAA=",
+  "rawResponseBody": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"errorResultXdr\":\"AAAAAAAAGL/////9AAAAAA==\",\"status\":\"ERROR\",\"hash\":\"2ac7a760a5edab236b216ff24ec5323aac1172e2c735d445dd1803db9135ddd2\",\"latestLedger\":6097508,\"latestLedgerCloseTime\":\"1796511188\"}}"
+}

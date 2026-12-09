@@ -42,6 +42,14 @@ vi.mock('../../src/access-control/onchain-reader', () => ({
   readCurrentRoles: vi.fn(),
   getAdmin: vi.fn(),
   getCurrentLedger: vi.fn(),
+  readSacAdmin: vi.fn(),
+}));
+
+// Every contract in this file is a regular (non-SAC) contract. The kind lookup is mocked so the
+// suite stays offline; the pure SAC builders stay real. SAC cases: sac-service.test.ts.
+vi.mock('../../src/access-control/sac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/access-control/sac')>()),
+  resolveStellarContractKind: vi.fn().mockResolvedValue('other'),
 }));
 
 // Mock the transaction sender

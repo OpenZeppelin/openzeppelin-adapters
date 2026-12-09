@@ -388,3 +388,20 @@ describe('Access Control Feature Detection (T015)', () => {
     });
   });
 });
+
+// 007 stellar-sac-admin, SF-1 (spec scenario 4, INV-1): function names never make a SAC.
+describe('Look-alike of a Stellar Asset Contract (007 SF-1)', () => {
+  it('INV-1: a schema exposing admin and set_admin gets no SAC flag and no labels', () => {
+    const capabilities = detectAccessControlCapabilities(
+      createContractSchema(['admin', 'set_admin', 'mint', 'clawback', 'balance', 'transfer']),
+      true
+    );
+
+    expect(capabilities).not.toHaveProperty('hasSingleAdmin');
+    expect(capabilities).not.toHaveProperty('hasOneStepAdminTransfer');
+    expect(capabilities).not.toHaveProperty('labels');
+    expect(capabilities.hasAccessControl).toBe(false);
+    expect(capabilities.hasOwnable).toBe(false);
+    expect(capabilities.notes).toContain('No OpenZeppelin access control interfaces detected');
+  });
+});

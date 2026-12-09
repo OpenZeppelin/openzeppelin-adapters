@@ -18,6 +18,7 @@ import { OperationFailed } from '@openzeppelin/ui-types';
 import { DEFAULT_CONCURRENCY_LIMIT, logger, promiseAllWithLimit } from '@openzeppelin/ui-utils';
 
 import { queryStellarViewFunction } from '../query/handler';
+import { getAdminAddressKind, sacAdminReadFailedMessage, toErrorCause } from './sac';
 
 /**
  * Helper to load a minimal contract schema for access control functions
@@ -403,6 +404,52 @@ export async function getAdmin(
     logger.error('getAdmin', 'Failed to read admin:', error);
     return null;
   }
+}
+
+/**
+ * Reads the admin of an issued-asset Stellar Asset Contract through its `admin()` view.
+ *
+ * Strict, unlike {@link getAdmin}: every failure, and every result that is not a valid
+ * G… account or C… contract address, throws. It never returns null, so a failed read can
+ * never be reported as "no admin". Call only for an issued-asset SAC: native XLM has no
+ * admin and its `admin()` always fails.
+ *
+ * @param contractAddress The SAC address
+ * @param networkConfig The network configuration
+ * @returns The admin address (G… or C…)
+ * @throws OperationFailed (operation `readSacAdmin`) with a message built from the address
+ *         only; the underlying error is in `cause`
+ */
+export async function readSacAdmin(
+  contractAddress: string,
+  networkConfig: StellarNetworkConfig
+): Promise<string> {
+  logger.info('readSacAdmin', `Reading admin for Stellar Asset Contract ${contractAddress}`);
+
+  let result: unknown;
+  try {
+    result = await queryAccessControlFunction(contractAddress, 'admin', [], networkConfig);
+  } catch (error) {
+    // INV-3, INV-11: no branch on the error's text. INV-23: that text stays in `cause`.
+    throw new OperationFailed(
+      sacAdminReadFailedMessage(contractAddress),
+      contractAddress,
+      'readSacAdmin',
+      toErrorCause(error)
+    );
+  }
+
+  // INV-6: only a valid account or contract address is an admin; never coerced with String().
+  if (typeof result !== 'string' || getAdminAddressKind(result) === undefined) {
+    throw new OperationFailed(
+      sacAdminReadFailedMessage(contractAddress),
+      contractAddress,
+      'readSacAdmin',
+      new Error(`admin() returned a ${typeof result} that is not a G… or C… address`)
+    );
+  }
+
+  return result;
 }
 
 /**
