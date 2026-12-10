@@ -2,7 +2,7 @@
  * @openzeppelin/adapter-polkadot
  *
  * Polkadot adapter for the UI Builder, supporting EVM-compatible networks
- * in the Polkadot ecosystem (Polkadot Hub, Kusama Hub, Moonbeam, Moonriver).
+ * in the Polkadot ecosystem (Polkadot Hub).
  *
  * @packageDocumentation
  */
@@ -72,13 +72,13 @@ export type {
 // Individual Hub networks (P1 - MVP)
 export { polkadotHubMainnet, polkadotHubTestnet } from './networks';
 
-// Individual Parachain networks (P2)
+// Moonbeam parachain networks: deprecated, no longer in the network lists (removed in the next major)
 export { moonbeamMainnet, moonriverMainnet, moonbaseAlphaTestnet } from './networks';
 
 // Custom Hub chain definitions
 export { polkadotHub, polkadotHubTestNet } from './networks/chains';
 
-// Parachain viem chains (re-exported from viem/chains)
+// Moonbeam parachain viem chains (from viem/chains): deprecated, removed in the next major
 export { moonbeam, moonriver, moonbaseAlpha } from './networks';
 
 // Wallet components

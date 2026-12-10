@@ -43,7 +43,7 @@ export const polkadotHubTestnet: TypedPolkadotNetworkConfig = {
 };
 
 // ============================================================================
-// PARACHAIN TESTNETS (P2)
+// PARACHAIN TESTNETS (P2) - DEPRECATED
 // ============================================================================
 
 /**
@@ -52,6 +52,9 @@ export const polkadotHubTestnet: TypedPolkadotNetworkConfig = {
  *
  * No block explorer API serves this chain anymore (Etherscan V2 dropped it and
  * the Moonscan hosts are gone), so ABIs load from Sourcify.
+ *
+ * @deprecated The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain is no
+ * longer run by the Moonbeam team. No longer in the network lists; removed in the next major.
  */
 export const moonbaseAlphaTestnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonbase-alpha-testnet',
@@ -78,7 +81,7 @@ export const moonbaseAlphaTestnet: TypedPolkadotNetworkConfig = {
 };
 
 /**
- * All testnet network configurations in priority order.
- * Hub networks first (P1), then parachains (P2).
+ * All testnet network configurations offered to apps.
+ * Moonbase Alpha is no longer offered (deprecated, see above).
  */
-export const testnetNetworks = [polkadotHubTestnet, moonbaseAlphaTestnet] as const;
+export const testnetNetworks = [polkadotHubTestnet] as const;

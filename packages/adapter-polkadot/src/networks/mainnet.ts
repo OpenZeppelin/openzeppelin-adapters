@@ -77,16 +77,21 @@ export const polkadotHubMainnet: TypedPolkadotNetworkConfig = {
 // };
 
 // ============================================================================
-// PARACHAIN NETWORKS (P2)
+// PARACHAIN NETWORKS (P2) - DEPRECATED
 // ============================================================================
 //
-// No block explorer API serves the Moonbeam family anymore: Etherscan V2 dropped
-// chains 1284/1285/1287 and the Moonscan hosts are gone. ABIs load from Sourcify,
-// and the networks have no explorerUrl until a working explorer is chosen.
+// The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain now
+// answers from an unrelated pay-per-call gateway, so these networks are no longer
+// in the network lists. The exports stay, deprecated, until the next major.
+// No block explorer API serves them either (Etherscan V2 dropped 1284/1285/1287 and
+// the Moonscan hosts are gone), so their ABIs load from Sourcify.
 
 /**
  * Moonbeam mainnet configuration.
  * Chain ID: 1284, Currency: GLMR, ABI source: Sourcify
+ *
+ * @deprecated The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain is no
+ * longer run by the Moonbeam team. No longer in the network lists; removed in the next major.
  */
 export const moonbeamMainnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonbeam-mainnet',
@@ -115,6 +120,9 @@ export const moonbeamMainnet: TypedPolkadotNetworkConfig = {
 /**
  * Moonriver mainnet configuration.
  * Chain ID: 1285, Currency: MOVR, ABI source: Sourcify
+ *
+ * @deprecated The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain is no
+ * longer run by the Moonbeam team. No longer in the network lists; removed in the next major.
  */
 export const moonriverMainnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonriver-mainnet',
@@ -141,14 +149,12 @@ export const moonriverMainnet: TypedPolkadotNetworkConfig = {
 };
 
 /**
- * All mainnet network configurations in priority order.
- * Hub networks first (P1), then parachains (P2).
+ * All mainnet network configurations offered to apps.
  *
  * NOTE: kusamaHubMainnet temporarily excluded - RPC not available yet.
+ * Moonbeam and Moonriver are no longer offered (deprecated, see above).
  */
 export const mainnetNetworks = [
   polkadotHubMainnet,
   // kusamaHubMainnet, // Temporarily disabled - RPC DNS not resolving
-  moonbeamMainnet,
-  moonriverMainnet,
 ] as const;

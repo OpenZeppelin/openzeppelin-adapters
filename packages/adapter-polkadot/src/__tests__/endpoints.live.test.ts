@@ -1,5 +1,6 @@
 /**
  * Live check that each Polkadot network's RPC and primary ABI source still answer.
+ * Covers the networks offered in `polkadotNetworks`; the deprecated Moonbeam family is not probed.
  *
  * Hits public endpoints, so it is excluded from `pnpm test` and runs with
  * `pnpm --filter @openzeppelin/adapter-polkadot test:live`.

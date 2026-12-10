@@ -251,16 +251,11 @@ describe('Viem Chain Definitions', () => {
 describe('Network Collections', () => {
   describe('polkadotMainnetNetworks', () => {
     // NOTE: kusamaHubMainnet temporarily excluded - RPC DNS not resolving
-    it('should contain Hub networks before parachains (priority order)', () => {
-      expect(polkadotMainnetNetworks).toHaveLength(3); // Was 4, now 3 without Kusama Hub
-      // Hub networks first (P1)
+    // Moonbeam and Moonriver are no longer offered (see moonbeam-removal.test.ts).
+    it('should contain only Polkadot Hub', () => {
+      expect(polkadotMainnetNetworks).toHaveLength(1);
       expect(polkadotMainnetNetworks[0].id).toBe('polkadot-hub');
       expect(polkadotMainnetNetworks[0].networkCategory).toBe('hub');
-      // Parachains after (P2) - now at index 1 and 2
-      expect(polkadotMainnetNetworks[1].id).toBe('polkadot-moonbeam-mainnet');
-      expect(polkadotMainnetNetworks[1].networkCategory).toBe('parachain');
-      expect(polkadotMainnetNetworks[2].id).toBe('polkadot-moonriver-mainnet');
-      expect(polkadotMainnetNetworks[2].networkCategory).toBe('parachain');
     });
 
     it('should only contain mainnet networks', () => {
@@ -272,14 +267,11 @@ describe('Network Collections', () => {
   });
 
   describe('polkadotTestnetNetworks', () => {
-    it('should contain Hub testnet before parachain testnets (priority order)', () => {
-      expect(polkadotTestnetNetworks).toHaveLength(2);
-      // Hub testnets first (P1)
+    // Moonbase Alpha is no longer offered (see moonbeam-removal.test.ts).
+    it('should contain only Polkadot Hub TestNet', () => {
+      expect(polkadotTestnetNetworks).toHaveLength(1);
       expect(polkadotTestnetNetworks[0].id).toBe('polkadot-hub-testnet');
       expect(polkadotTestnetNetworks[0].networkCategory).toBe('hub');
-      // Parachain testnets after (P2)
-      expect(polkadotTestnetNetworks[1].id).toBe('polkadot-moonbase-alpha-testnet');
-      expect(polkadotTestnetNetworks[1].networkCategory).toBe('parachain');
     });
 
     it('should only contain testnet networks', () => {
@@ -292,18 +284,8 @@ describe('Network Collections', () => {
 
   describe('polkadotNetworks', () => {
     // NOTE: kusamaHubMainnet temporarily excluded - RPC DNS not resolving
-    it('should contain all networks', () => {
-      expect(polkadotNetworks).toHaveLength(5); // Was 6, now 5 without Kusama Hub
-    });
-
-    it('should contain all mainnet and testnet networks', () => {
-      const ids = polkadotNetworks.map((n) => n.id);
-      expect(ids).toContain('polkadot-hub');
-      // expect(ids).toContain('kusama-hub'); // Temporarily disabled
-      expect(ids).toContain('polkadot-hub-testnet');
-      expect(ids).toContain('polkadot-moonbeam-mainnet');
-      expect(ids).toContain('polkadot-moonriver-mainnet');
-      expect(ids).toContain('polkadot-moonbase-alpha-testnet');
+    it('should contain the mainnet and testnet networks', () => {
+      expect(polkadotNetworks.map((n) => n.id)).toEqual(['polkadot-hub', 'polkadot-hub-testnet']);
     });
   });
 });
@@ -335,8 +317,7 @@ describe('Network Validation', () => {
   });
 
   it('Moonbeam parachain networks should have no block explorer API', () => {
-    const parachainNetworks = polkadotNetworks.filter((n) => n.networkCategory === 'parachain');
-    parachainNetworks.forEach((network) => {
+    [moonbeamMainnet, moonriverMainnet, moonbaseAlphaTestnet].forEach((network) => {
       expect(network.supportsEtherscanV2).toBe(false);
       expect(network.apiUrl).toBeUndefined();
     });
@@ -347,7 +328,13 @@ describe('Network Validation', () => {
     'no network or viem chain points at the retired host %s',
     (retiredHost) => {
       // viem's own Moonbeam chain objects are out of our hands, so only our config is checked.
-      const configs = polkadotNetworks.map(
+      const allConfigs = [
+        ...polkadotNetworks,
+        moonbeamMainnet,
+        moonriverMainnet,
+        moonbaseAlphaTestnet,
+      ];
+      const configs = allConfigs.map(
         ({ iconComponent: _icon, viemChain: _viemChain, ...rest }) => rest
       );
       const serialized = JSON.stringify([configs, polkadotHub, polkadotHubTestNet]);
