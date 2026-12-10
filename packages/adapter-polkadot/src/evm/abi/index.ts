@@ -15,15 +15,20 @@ import {
 import type { ContractSchema } from '@openzeppelin/ui-types';
 
 import type { TypedPolkadotNetworkConfig } from '../../types';
+import { withMissingAbiMessage } from './missing-abi';
+
+export { getAbiSources, type AbiSource } from './sources';
 
 /**
  * Load a contract using EVM core module.
- * Uses Routescan (Etherscan-compatible V1 API) for Hub networks and Moonscan (V2 API)
- * for parachains.
+ * ABIs come from the sources in {@link getAbiSources}: Blockscout then Sourcify for
+ * Hub networks, Sourcify only for the Moonbeam family.
  *
  * @remarks
  * This is a thin wrapper that handles the Polkadot-specific option format
  * (artifacts/skipProxyDetection) before delegating to core.
+ *
+ * @throws Error naming the sources checked when no source returns an ABI for the address.
  */
 export async function loadContract(
   address: string,
@@ -37,7 +42,9 @@ export async function loadContract(
     options?.skipProxyDetection !== undefined
       ? { skipProxyDetection: options.skipProxyDetection }
       : undefined;
-  return coreLoadContractSchema(source, networkConfig, loadOptions);
+  return withMissingAbiMessage(source, networkConfig, () =>
+    coreLoadContractSchema(source, networkConfig, loadOptions)
+  );
 }
 
 /**
@@ -45,11 +52,15 @@ export async function loadContract(
  * Returns schema, source, metadata, and proxy information.
  *
  * @remarks
- * Delegates directly to core's loadContractWithFullMetadata.
+ * Delegates to core's loadContractWithFullMetadata.
+ *
+ * @throws Error naming the sources checked when no source returns an ABI for the address.
  */
 export async function loadContractWithMetadata(
   source: string | Record<string, unknown>,
   networkConfig: TypedPolkadotNetworkConfig
 ): Promise<EvmContractLoadResult> {
-  return coreLoadContractWithFullMetadata(source, networkConfig);
+  return withMissingAbiMessage(source, networkConfig, () =>
+    coreLoadContractWithFullMetadata(source, networkConfig)
+  );
 }

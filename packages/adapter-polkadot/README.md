@@ -143,18 +143,22 @@ Each network configuration (`TypedPolkadotNetworkConfig`) includes:
 
 - `id`: Unique string identifier (e.g., "polkadot-hub-testnet")
 - `chainId`: EVM chain ID
-- `primaryExplorerApiIdentifier`: Key for API key resolution (e.g., "etherscan-v2", "routescan")
+- `primaryExplorerApiIdentifier`: Key for API key resolution (e.g., "blockscout")
 - `supportsEtherscanV2`: Whether the network uses unified Etherscan V2 API
 - Default `rpcUrl`, `apiUrl`, `explorerUrl`, and native currency info
 
 For details on how explorer API keys and RPC URLs are resolved, see the [adapter-evm-core Configuration Module](../adapter-evm-core/README.md#configuration-module).
 
-## Explorer APIs
+## Contract ABI Sources
 
-| Network Type        | Explorer  | API Version             | `primaryExplorerApiIdentifier` |
-| ------------------- | --------- | ----------------------- | ------------------------------ |
-| Hub networks        | Routescan | Etherscan V1 compatible | `routescan`                    |
-| Moonbeam parachains | Moonscan  | Etherscan V2 compatible | `etherscan-v2`                 |
+| Network Type        | ABI sources, in order | Explorer API            | `primaryExplorerApiIdentifier` |
+| ------------------- | --------------------- | ----------------------- | ------------------------------ |
+| Hub networks        | Blockscout, Sourcify  | Etherscan V1 compatible | `blockscout`                   |
+| Moonbeam parachains | Sourcify              | None                    | none                           |
+
+Etherscan V2 no longer serves the Moonbeam chains and the Moonscan hosts are gone, so those networks have no default block explorer. Users can still set their own Etherscan-compatible explorer API in the network's explorer settings.
+
+When no source returns an ABI for an address, contract loading fails with a message that names the sources it checked and asks the user to paste the contract's ABI.
 
 ## License
 

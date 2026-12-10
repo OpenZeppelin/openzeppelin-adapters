@@ -10,10 +10,10 @@ import { polkadotHubTestNet } from './chains';
 
 /**
  * Polkadot Hub testnet configuration.
- * Chain ID: 420420417, Currency: PAS (Paseo), Explorer: Routescan
+ * Chain ID: 420420417, Currency: PAS (Paseo), Explorer: Blockscout
  *
- * Note: Uses Routescan's Etherscan-compatible V1 API (not Etherscan V2).
- * API key format: rs_* (Routescan-specific)
+ * ABIs come from Blockscout's Etherscan-compatible V1 API (not Etherscan V2).
+ * @see https://docs.polkadot.com/smart-contracts/connect/
  */
 export const polkadotHubTestnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-hub-testnet',
@@ -24,11 +24,11 @@ export const polkadotHubTestnet: TypedPolkadotNetworkConfig = {
   type: 'testnet',
   isTestnet: true,
   chainId: 420420417,
-  rpcUrl: 'https://services.polkadothub-rpc.com/testnet',
-  explorerUrl: 'https://polkadot.testnet.routescan.io',
-  apiUrl: 'https://api.routescan.io/v2/network/testnet/evm/420420417/etherscan/api',
-  supportsEtherscanV2: false, // Uses Routescan API directly, not unified Etherscan V2
-  primaryExplorerApiIdentifier: 'routescan',
+  rpcUrl: 'https://eth-rpc-testnet.polkadot.io/',
+  explorerUrl: 'https://blockscout-testnet.polkadot.io',
+  apiUrl: 'https://blockscout-testnet.polkadot.io/api',
+  supportsEtherscanV2: false,
+  primaryExplorerApiIdentifier: 'blockscout',
   iconComponent: NetworkPolkadot,
   nativeCurrency: {
     name: 'Paseo',
@@ -48,7 +48,10 @@ export const polkadotHubTestnet: TypedPolkadotNetworkConfig = {
 
 /**
  * Moonbase Alpha testnet configuration.
- * Chain ID: 1287, Currency: DEV, Explorer: Moonscan
+ * Chain ID: 1287, Currency: DEV, ABI source: Sourcify
+ *
+ * No block explorer API serves this chain anymore (Etherscan V2 dropped it and
+ * the Moonscan hosts are gone), so ABIs load from Sourcify.
  */
 export const moonbaseAlphaTestnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonbase-alpha-testnet',
@@ -60,10 +63,7 @@ export const moonbaseAlphaTestnet: TypedPolkadotNetworkConfig = {
   isTestnet: true,
   chainId: 1287,
   rpcUrl: 'https://rpc.api.moonbase.moonbeam.network',
-  explorerUrl: 'https://moonbase.moonscan.io',
-  apiUrl: 'https://api-moonbase.moonscan.io/api',
-  supportsEtherscanV2: true,
-  primaryExplorerApiIdentifier: 'etherscan-v2',
+  supportsEtherscanV2: false,
   iconComponent: NetworkMoonbeam,
   nativeCurrency: {
     name: 'DEV',

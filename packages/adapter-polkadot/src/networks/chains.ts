@@ -12,6 +12,8 @@ import { defineChain } from 'viem';
 /**
  * Polkadot Hub mainnet chain definition.
  * Chain ID: 420420419
+ *
+ * @see https://docs.polkadot.com/smart-contracts/connect/
  */
 export const polkadotHub = defineChain({
   id: 420420419,
@@ -23,13 +25,13 @@ export const polkadotHub = defineChain({
   },
   rpcUrls: {
     default: {
-      http: ['https://services.polkadothub-rpc.com/mainnet'],
+      http: ['https://eth-rpc.polkadot.io/'],
     },
   },
   blockExplorers: {
     default: {
-      name: 'Routescan',
-      url: 'https://polkadot.routescan.io',
+      name: 'Blockscout',
+      url: 'https://blockscout.polkadot.io',
     },
   },
 });
@@ -69,7 +71,7 @@ export const polkadotHub = defineChain({
  * Chain ID: 420420417
  *
  * Per official Polkadot documentation:
- * @see https://docs.polkadot.com/smart-contracts/libraries/wagmi/
+ * @see https://docs.polkadot.com/smart-contracts/connect/
  */
 export const polkadotHubTestNet = defineChain({
   id: 420420417,
@@ -81,13 +83,13 @@ export const polkadotHubTestNet = defineChain({
   },
   rpcUrls: {
     default: {
-      http: ['https://services.polkadothub-rpc.com/testnet'],
+      http: ['https://eth-rpc-testnet.polkadot.io/'],
     },
   },
   blockExplorers: {
     default: {
-      name: 'Routescan',
-      url: 'https://polkadot.testnet.routescan.io',
+      name: 'Blockscout',
+      url: 'https://blockscout-testnet.polkadot.io',
     },
   },
   testnet: true,

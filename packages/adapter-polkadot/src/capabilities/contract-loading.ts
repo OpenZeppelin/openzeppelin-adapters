@@ -24,14 +24,7 @@ export function createContractLoading(config: NetworkConfig): ContractLoadingCap
       return evm.getContractDefinitionInputs();
     },
     getSupportedContractDefinitionProviders() {
-      return [
-        {
-          key: 'etherscan',
-          label: networkConfig.networkCategory === 'hub' ? 'Routescan' : 'Moonscan',
-        },
-        { key: 'sourcify', label: 'Sourcify' },
-        { key: 'manual', label: 'Manual' },
-      ];
+      return [...evm.getAbiSources(networkConfig), { key: 'manual', label: 'Manual' }];
     },
     compareContractDefinitions: evm.compareContractDefinitions,
     validateContractDefinition: evm.validateContractDefinition,

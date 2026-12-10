@@ -8,14 +8,12 @@
  * This file only contains the UI form definitions specific to Polkadot networks.
  */
 
-import {
-  EvmProviderKeys,
-  resolveExplorerApiKeyFromAppConfig,
-} from '@openzeppelin/adapter-evm-core';
+import { resolveExplorerApiKeyFromAppConfig } from '@openzeppelin/adapter-evm-core';
 import type { NetworkServiceForm } from '@openzeppelin/ui-types';
 import { appConfigService, userNetworkServiceConfigService } from '@openzeppelin/ui-utils';
 
 import type { TypedPolkadotNetworkConfig } from '../../types';
+import { getAbiSources, getExplorerLabel, hasExplorerAbiApi } from '../abi/sources';
 
 /**
  * Returns the default service configuration values for a given service ID.
@@ -64,10 +62,20 @@ export function getPolkadotDefaultServiceConfig(
 }
 
 /**
- * Get explorer label based on network category.
+ * Lines of the explorer form's info note: which explorer API serves ABIs, if any.
  */
-function getExplorerLabel(networkConfig: TypedPolkadotNetworkConfig): string {
-  return networkConfig.networkCategory === 'hub' ? 'Routescan' : 'Moonscan';
+function getExplorerNoteLines(networkConfig: TypedPolkadotNetworkConfig): string[] {
+  if (!hasExplorerAbiApi(networkConfig)) {
+    return [
+      'No block explorer API serves contract ABIs for this network by default. Contracts load from Sourcify.',
+      'To use your own Etherscan-compatible explorer, set its API URL below.',
+    ];
+  }
+  const explorerLabel = getExplorerLabel(networkConfig);
+  return [
+    `<strong>${explorerLabel}:</strong> The primary block explorer for this network.`,
+    `<strong>Note:</strong> ${explorerLabel} serves an Etherscan-compatible API.`,
+  ];
 }
 
 /**
@@ -127,12 +135,7 @@ export function getNetworkServiceForms(
               variant: 'info',
               title: `${explorerLabel} API`,
               html: true,
-              lines: [
-                `<strong>${explorerLabel}:</strong> The primary block explorer for this network.`,
-                networkConfig.networkCategory === 'hub'
-                  ? '<strong>Note:</strong> Hub networks use Routescan (Etherscan-compatible V1 API).'
-                  : '<strong>Note:</strong> Parachain networks use Moonscan (Etherscan V2 compatible).',
-              ],
+              lines: getExplorerNoteLines(networkConfig),
             },
           },
         },
@@ -150,13 +153,10 @@ export function getNetworkServiceForms(
           id: 'polkadot-explorer-use-v2',
           name: 'useV2Api',
           type: 'checkbox',
-          label: `Use ${networkConfig.networkCategory === 'hub' ? 'Routescan' : 'Etherscan V2'} API`,
-          helperText:
-            networkConfig.networkCategory === 'hub'
-              ? 'Hub networks use Routescan, which exposes an Etherscan-compatible V1 API.'
-              : 'Enable the V2 API for Moonscan networks.',
+          label: 'Use Etherscan V2 API',
+          helperText: 'Etherscan V2 does not serve Polkadot networks.',
           validation: {},
-          defaultValue: v2DefaultEnabled && networkConfig.networkCategory !== 'hub',
+          defaultValue: v2DefaultEnabled && Boolean(networkConfig.supportsEtherscanV2),
           metadata: {
             section: 'api-config',
             sectionLabel: 'API Configuration',
@@ -182,10 +182,7 @@ export function getNetworkServiceForms(
           name: 'explorerUrl',
           type: 'text',
           label: 'Explorer Base URL (optional)',
-          placeholder:
-            networkConfig.networkCategory === 'hub'
-              ? 'https://polkadot.routescan.io'
-              : 'https://moonbeam.moonscan.io',
+          placeholder: networkConfig.explorerUrl || 'https://blockscout.example.com',
           validation: {},
           helperText:
             'Base URL for viewing transactions and addresses. If not provided, defaults from the network will be used.',
@@ -201,10 +198,7 @@ export function getNetworkServiceForms(
           name: 'apiUrl',
           type: 'text',
           label: 'Explorer API URL',
-          placeholder:
-            networkConfig.networkCategory === 'hub'
-              ? 'https://api.routescan.io/v2/network/mainnet/evm/420420419/etherscan/api'
-              : 'https://api.moonscan.io/api',
+          placeholder: networkConfig.apiUrl || 'https://blockscout.example.com/api',
           validation: {},
           helperText:
             'API endpoint for fetching contract data. If not provided, defaults from the network will be used.',
@@ -266,13 +260,7 @@ export function getNetworkServiceForms(
           placeholder: 'Select a provider',
           helperText: 'Used as the first provider to query for contract definitions.',
           validation: {},
-          options: [
-            {
-              label: networkConfig.networkCategory === 'hub' ? 'Routescan' : 'Moonscan',
-              value: EvmProviderKeys.Etherscan,
-            },
-            { label: 'Sourcify', value: EvmProviderKeys.Sourcify },
-          ],
+          options: getAbiSources(networkConfig).map(({ key, label }) => ({ label, value: key })),
           defaultValue:
             savedDefaultProvider ||
             (appConfigService.getGlobalServiceParam('contractdefinition', 'defaultProvider') as
