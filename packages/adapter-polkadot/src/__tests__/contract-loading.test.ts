@@ -34,6 +34,8 @@ const blockscoutNotVerified = () =>
   jsonResponse({ status: '0', message: 'Contract source code not verified', result: null });
 const sourcifyAbi = () => jsonResponse({ abi: ABI, metadata: { contractName: 'Box' } });
 const sourcifyNotFound = () => jsonResponse({ match: null }, 404);
+const serviceUnavailable = () => jsonResponse({ error: 'Service Unavailable' }, 503);
+const tooManyRequests = () => jsonResponse({ error: 'Too Many Requests' }, 429);
 
 let fetchMock: Mock<typeof fetch>;
 
@@ -79,14 +81,33 @@ describe('Polkadot Hub contract loading', () => {
     );
   });
 
-  it('offers Blockscout, Sourcify and a pasted ABI as contract definition sources', () => {
+  // Sourcify answers 400 unsupported_chain for both Polkadot Hub chain ids.
+  it('offers Blockscout and a pasted ABI as contract definition sources, not Sourcify', () => {
     const providers = loadingFor(polkadotHubTestnet).getSupportedContractDefinitionProviders?.();
 
     expect(providers).toEqual([
       { key: 'etherscan', label: 'Blockscout' },
-      { key: 'sourcify', label: 'Sourcify' },
       { key: 'manual', label: 'Manual' },
     ]);
+  });
+
+  it('does not ask Sourcify when Blockscout has no ABI', async () => {
+    respondByHost({ 'blockscout-testnet.polkadot.io': blockscoutNotVerified });
+
+    await expect(loadingFor(polkadotHubTestnet).loadContract(ADDRESS)).rejects.toThrow();
+
+    expect(requestedHosts()).toEqual(['blockscout-testnet.polkadot.io']);
+  });
+
+  it('loads from Blockscout even when Sourcify is the saved default provider', async () => {
+    vi.mocked(userNetworkServiceConfigService.get).mockImplementation((_networkId, serviceId) =>
+      serviceId === 'contract-definitions' ? { defaultProvider: 'sourcify' } : undefined
+    );
+    respondByHost({ 'blockscout-testnet.polkadot.io': blockscoutAbi });
+
+    await loadingFor(polkadotHubTestnet).loadContract(ADDRESS);
+
+    expect(requestedHosts()).toEqual(['blockscout-testnet.polkadot.io']);
   });
 });
 
@@ -123,37 +144,39 @@ describe('when no ABI source has the contract', () => {
   });
 
   it('says which sources were checked and asks for the ABI (Polkadot Hub)', async () => {
-    respondByHost({
-      'blockscout-testnet.polkadot.io': blockscoutNotVerified,
-      'sourcify.dev': sourcifyNotFound,
-    });
+    respondByHost({ 'blockscout-testnet.polkadot.io': blockscoutNotVerified });
 
     const load = loadingFor(polkadotHubTestnet).loadContractWithMetadata?.(ADDRESS);
 
     await expect(load).rejects.toThrow(
-      `No ABI found for ${ADDRESS} on Polkadot Testnet. Checked: Blockscout, Sourcify.`
+      `No ABI found for ${ADDRESS} on Polkadot Testnet. Checked: Blockscout.`
     );
     await expect(load).rejects.toThrow(PASTE_HINT);
   });
 
-  it('gives the same message when the sources cannot be reached', async () => {
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+  it("keeps the source's answer as the cause", async () => {
+    respondByHost({ 'sourcify.dev': sourcifyNotFound });
 
-    await expect(loadingFor(moonbaseAlphaTestnet).loadContract(ADDRESS)).rejects.toThrow(
-      PASTE_HINT
+    const error = await loadingFor(moonbaseAlphaTestnet)
+      .loadContract(ADDRESS)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error & { cause?: unknown }).cause).toEqual(
+      expect.objectContaining({ message: expect.stringContaining('Sourcify request failed: 404') })
     );
   });
 
   it('names only the source the caller asked for', async () => {
-    respondByHost({ 'sourcify.dev': sourcifyNotFound });
+    respondByHost({ 'blockscout-testnet.polkadot.io': blockscoutNotVerified });
 
     const load = loadingFor(polkadotHubTestnet).loadContractWithMetadata?.({
       contractAddress: ADDRESS,
-      service: 'sourcify',
+      service: 'etherscan',
     });
 
-    await expect(load).rejects.toThrow(`on Polkadot Testnet. Checked: Sourcify.`);
-    expect(requestedHosts()).toEqual(['sourcify.dev']);
+    await expect(load).rejects.toThrow(`on Polkadot Testnet. Checked: Blockscout.`);
+    expect(requestedHosts()).toEqual(['blockscout-testnet.polkadot.io']);
   });
 
   it('keeps the original error for an invalid address', async () => {
@@ -174,16 +197,46 @@ describe('when no ABI source has the contract', () => {
   });
 });
 
+// A source that fails to answer says nothing about the contract, so its own error is
+// kept: apps such as UI Builder recognise it and point the user at the service settings.
+describe('when an ABI source cannot be reached', () => {
+  it('keeps the network error', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const load = loadingFor(moonbaseAlphaTestnet).loadContract(ADDRESS);
+
+    await expect(load).rejects.toThrow('Failed to fetch');
+    await expect(load).rejects.not.toThrow(PASTE_HINT);
+  });
+
+  it('keeps a 503 from Sourcify', async () => {
+    respondByHost({ 'sourcify.dev': serviceUnavailable });
+
+    const load = loadingFor(moonbaseAlphaTestnet).loadContract(ADDRESS);
+
+    await expect(load).rejects.toThrow('Sourcify request failed: 503');
+    await expect(load).rejects.not.toThrow(PASTE_HINT);
+  });
+
+  it('keeps a 429 from Blockscout', async () => {
+    respondByHost({ 'blockscout-testnet.polkadot.io': tooManyRequests });
+
+    const load = loadingFor(polkadotHubTestnet).loadContract(ADDRESS);
+
+    await expect(load).rejects.toThrow('Explorer API request failed: 429');
+    await expect(load).rejects.not.toThrow(PASTE_HINT);
+  });
+});
+
 describe('contract definition provider setting', () => {
   const providerOptions = (network: TypedPolkadotNetworkConfig) =>
     getNetworkServiceForms(network)
       .find((form) => form.id === 'contract-definitions')
       ?.fields.find((field) => field.name === 'defaultProvider')?.options;
 
-  it('lists Blockscout and Sourcify for Polkadot Hub', () => {
+  it('lists only Blockscout for Polkadot Hub', () => {
     expect(providerOptions(polkadotHubTestnet)).toEqual([
       { label: 'Blockscout', value: 'etherscan' },
-      { label: 'Sourcify', value: 'sourcify' },
     ]);
   });
 

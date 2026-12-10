@@ -153,12 +153,14 @@ For details on how explorer API keys and RPC URLs are resolved, see the [adapter
 
 | Network Type        | ABI sources, in order | Explorer API            | `primaryExplorerApiIdentifier` |
 | ------------------- | --------------------- | ----------------------- | ------------------------------ |
-| Hub networks        | Blockscout, Sourcify  | Etherscan V1 compatible | `blockscout`                   |
+| Hub networks        | Blockscout            | Etherscan V1 compatible | `blockscout`                   |
 | Moonbeam parachains | Sourcify              | None                    | none                           |
 
-Etherscan V2 no longer serves the Moonbeam chains and the Moonscan hosts are gone, so those networks have no default block explorer. Users can still set their own Etherscan-compatible explorer API in the network's explorer settings.
+Sourcify does not support the Polkadot Hub chains, so Hub networks load ABIs from Blockscout only. Etherscan V2 no longer serves the Moonbeam chains and the Moonscan hosts are gone, so those networks have no default block explorer. Users can still set their own Etherscan-compatible explorer API in the network's explorer settings.
 
-When no source returns an ABI for an address, contract loading fails with a message that names the sources it checked and asks the user to paste the contract's ABI.
+When a network has a single ABI source, contract loading asks only that source, even if another provider is saved as the default.
+
+When the sources answer that they have no ABI for an address, contract loading fails with a message that names the sources it checked and asks the user to paste the contract's ABI. The source's answer is kept as the error's `cause`. When a source cannot answer (a timeout, a rate limit, the service being down), its own error is kept.
 
 ## License
 
