@@ -1,6 +1,6 @@
 {
   "name": "@openzeppelin/adapter-polkadot",
-  "version": "7.0.2",
+  "version": "7.0.3",
   "private": false,
   "description": "Polkadot Adapter for UI Builder",
   "keywords": [
