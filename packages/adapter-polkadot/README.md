@@ -12,13 +12,14 @@ Polkadot adapter for the OpenZeppelin UI Builder. Enables building UIs for EVM-c
 | Kusama Hub           | 420420418 | Mainnet | Kusama      |
 | Polkadot Hub TestNet | 420420417 | Testnet | Polkadot    |
 
-### Parachain Networks (P2)
+### Moonbeam Networks (deprecated)
 
-| Network        | Chain ID | Type    | Relay Chain |
-| -------------- | -------- | ------- | ----------- |
-| Moonbeam       | 1284     | Mainnet | Polkadot    |
-| Moonriver      | 1285     | Mainnet | Kusama      |
-| Moonbase Alpha | 1287     | Testnet | Polkadot    |
+Moonbeam (1284), Moonriver (1285) and Moonbase Alpha (1287) are no longer offered: they are not in
+`polkadotNetworks`, the mainnet and testnet lists, or the wallet chains. The Moonbeam parachain shut
+down on 2026-07-31 and its default RPC domain now answers from an unrelated pay-per-call gateway.
+The named exports (`moonbeamMainnet`, `moonriverMainnet`, `moonbaseAlphaTestnet`, and the viem
+chains `moonbeam`, `moonriver`, `moonbaseAlpha`) remain, deprecated, and will be removed in the next
+major version.
 
 ## Installation
 
@@ -31,8 +32,8 @@ pnpm add @openzeppelin/adapter-polkadot
 ### Basic Usage
 
 ```typescript
-import type { ProfileName } from '@openzeppelin/ui-types';
 import { ecosystemDefinition, polkadotHubMainnet } from '@openzeppelin/adapter-polkadot';
+import type { ProfileName } from '@openzeppelin/ui-types';
 
 const profile: ProfileName = 'composer';
 const runtime = ecosystemDefinition.createRuntime(profile, polkadotHubMainnet);
@@ -46,10 +47,6 @@ const schema = await runtime.contractLoading?.loadContract('0x1234...');
 ```typescript
 import {
   kusamaHubMainnet,
-  moonbaseAlphaTestnet,
-  // Parachain networks (P2)
-  moonbeamMainnet,
-  moonriverMainnet,
   // Hub networks (P1)
   polkadotHubMainnet,
   polkadotHubTestnet,
@@ -62,7 +59,6 @@ import {
 // Filter networks as needed
 const hubNetworks = polkadotNetworks.filter((n) => n.networkCategory === 'hub');
 const kusamaNetworks = polkadotNetworks.filter((n) => n.relayChain === 'kusama');
-const moonbeam = polkadotNetworks.find((n) => n.chainId === 1284);
 ```
 
 ### Wallet Integration
@@ -99,7 +95,7 @@ adapter-polkadot/
 │   ├── capabilities/         # Capability factories and Polkadot-specific wrappers
 │   ├── profiles/             # Profile composition + createRuntime()
 │   ├── networks/
-│   │   ├── mainnet.ts        # Mainnet configurations (Hub, Moonbeam, etc.)
+│   │   ├── mainnet.ts        # Mainnet configurations (Hub; deprecated Moonbeam)
 │   │   ├── testnet.ts        # Testnet configurations
 │   │   └── chains.ts         # Custom viem chain definitions
 │   └── wallet/
@@ -143,18 +139,24 @@ Each network configuration (`TypedPolkadotNetworkConfig`) includes:
 
 - `id`: Unique string identifier (e.g., "polkadot-hub-testnet")
 - `chainId`: EVM chain ID
-- `primaryExplorerApiIdentifier`: Key for API key resolution (e.g., "etherscan-v2", "routescan")
+- `primaryExplorerApiIdentifier`: Key for API key resolution (e.g., "blockscout")
 - `supportsEtherscanV2`: Whether the network uses unified Etherscan V2 API
 - Default `rpcUrl`, `apiUrl`, `explorerUrl`, and native currency info
 
 For details on how explorer API keys and RPC URLs are resolved, see the [adapter-evm-core Configuration Module](../adapter-evm-core/README.md#configuration-module).
 
-## Explorer APIs
+## Contract ABI Sources
 
-| Network Type        | Explorer  | API Version             | `primaryExplorerApiIdentifier` |
-| ------------------- | --------- | ----------------------- | ------------------------------ |
-| Hub networks        | Routescan | Etherscan V1 compatible | `routescan`                    |
-| Moonbeam parachains | Moonscan  | Etherscan V2 compatible | `etherscan-v2`                 |
+| Network Type          | ABI sources, in order | Explorer API            | `primaryExplorerApiIdentifier` |
+| --------------------- | --------------------- | ----------------------- | ------------------------------ |
+| Hub networks          | Blockscout            | Etherscan V1 compatible | `blockscout`                   |
+| Moonbeam (deprecated) | Sourcify              | None                    | none                           |
+
+Sourcify does not support the Polkadot Hub chains, so Hub networks load ABIs from Blockscout only. Etherscan V2 no longer serves the Moonbeam chains and the Moonscan hosts are gone, so those networks have no default block explorer. Users can still set their own Etherscan-compatible explorer API in the network's explorer settings.
+
+When a network has a single ABI source, contract loading asks only that source, even if another provider is saved as the default.
+
+When the sources answer that they have no ABI for an address, contract loading fails with a message that names the sources it checked and asks the user to paste the contract's ABI. The source's answer is kept as the error's `cause`. When a source cannot answer (a timeout, a rate limit, the service being down), its own error is kept.
 
 ## License
 

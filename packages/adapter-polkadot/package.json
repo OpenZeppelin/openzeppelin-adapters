@@ -42,7 +42,8 @@
     "lint:fix": "eslint . --fix",
     "lint:adapters": "node ../../lint-adapters.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude '**/*.live.test.ts'",
+    "test:live": "vitest run src/__tests__/endpoints.live.test.ts",
     "test:watch": "vitest"
   },
   "dependencies": {

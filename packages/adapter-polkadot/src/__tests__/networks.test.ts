@@ -31,10 +31,15 @@ describe('Polkadot Hub Network Configurations', () => {
       expect(polkadotHubMainnet.nativeCurrency.decimals).toBe(18);
     });
 
-    it('should use Routescan (Etherscan-compatible V1 API)', () => {
+    it('should use the official RPC endpoint', () => {
+      expect(polkadotHubMainnet.rpcUrl).toBe('https://eth-rpc.polkadot.io/');
+    });
+
+    it('should use Blockscout (Etherscan-compatible V1 API)', () => {
       expect(polkadotHubMainnet.supportsEtherscanV2).toBe(false);
-      expect(polkadotHubMainnet.apiUrl).toContain('routescan.io');
-      expect(polkadotHubMainnet.explorerUrl).toBe('https://polkadot.routescan.io');
+      expect(polkadotHubMainnet.primaryExplorerApiIdentifier).toBe('blockscout');
+      expect(polkadotHubMainnet.explorerUrl).toBe('https://blockscout.polkadot.io');
+      expect(polkadotHubMainnet.apiUrl).toBe('https://blockscout.polkadot.io/api');
     });
 
     it('should include viem chain definition', () => {
@@ -79,6 +84,17 @@ describe('Polkadot Hub Network Configurations', () => {
       expect(polkadotHubTestnet.nativeCurrency.name).toBe('Paseo');
     });
 
+    it('should use the official RPC endpoint', () => {
+      expect(polkadotHubTestnet.rpcUrl).toBe('https://eth-rpc-testnet.polkadot.io/');
+    });
+
+    it('should use Blockscout (Etherscan-compatible V1 API)', () => {
+      expect(polkadotHubTestnet.supportsEtherscanV2).toBe(false);
+      expect(polkadotHubTestnet.primaryExplorerApiIdentifier).toBe('blockscout');
+      expect(polkadotHubTestnet.explorerUrl).toBe('https://blockscout-testnet.polkadot.io');
+      expect(polkadotHubTestnet.apiUrl).toBe('https://blockscout-testnet.polkadot.io/api');
+    });
+
     it('should include viem chain definition', () => {
       expect(polkadotHubTestnet.viemChain).toBeDefined();
       expect(polkadotHubTestnet.viemChain).toBe(polkadotHubTestNet);
@@ -103,10 +119,11 @@ describe('Moonbeam Parachain Network Configurations', () => {
       expect(moonbeamMainnet.nativeCurrency.decimals).toBe(18);
     });
 
-    it('should use Moonscan (Etherscan V2 compatible)', () => {
-      expect(moonbeamMainnet.supportsEtherscanV2).toBe(true);
-      expect(moonbeamMainnet.apiUrl).toBe('https://api-moonbeam.moonscan.io/api');
-      expect(moonbeamMainnet.explorerUrl).toBe('https://moonbeam.moonscan.io');
+    it('should have no block explorer API (Etherscan dropped the chain, Moonscan is gone)', () => {
+      expect(moonbeamMainnet.supportsEtherscanV2).toBe(false);
+      expect(moonbeamMainnet.apiUrl).toBeUndefined();
+      expect(moonbeamMainnet.primaryExplorerApiIdentifier).toBeUndefined();
+      expect(moonbeamMainnet.explorerUrl).toBeUndefined();
     });
 
     it('should include viem chain definition from viem/chains', () => {
@@ -131,10 +148,11 @@ describe('Moonbeam Parachain Network Configurations', () => {
       expect(moonriverMainnet.nativeCurrency.decimals).toBe(18);
     });
 
-    it('should use Moonscan (Etherscan V2 compatible)', () => {
-      expect(moonriverMainnet.supportsEtherscanV2).toBe(true);
-      expect(moonriverMainnet.apiUrl).toBe('https://api-moonriver.moonscan.io/api');
-      expect(moonriverMainnet.explorerUrl).toBe('https://moonriver.moonscan.io');
+    it('should have no block explorer API (Etherscan dropped the chain, Moonscan is gone)', () => {
+      expect(moonriverMainnet.supportsEtherscanV2).toBe(false);
+      expect(moonriverMainnet.apiUrl).toBeUndefined();
+      expect(moonriverMainnet.primaryExplorerApiIdentifier).toBeUndefined();
+      expect(moonriverMainnet.explorerUrl).toBeUndefined();
     });
 
     it('should include viem chain definition from viem/chains', () => {
@@ -164,10 +182,11 @@ describe('Moonbeam Parachain Network Configurations', () => {
       expect(moonbaseAlphaTestnet.nativeCurrency.decimals).toBe(18);
     });
 
-    it('should use Moonscan (Etherscan V2 compatible)', () => {
-      expect(moonbaseAlphaTestnet.supportsEtherscanV2).toBe(true);
-      expect(moonbaseAlphaTestnet.apiUrl).toBe('https://api-moonbase.moonscan.io/api');
-      expect(moonbaseAlphaTestnet.explorerUrl).toBe('https://moonbase.moonscan.io');
+    it('should have no block explorer API (Etherscan dropped the chain, Moonscan is gone)', () => {
+      expect(moonbaseAlphaTestnet.supportsEtherscanV2).toBe(false);
+      expect(moonbaseAlphaTestnet.apiUrl).toBeUndefined();
+      expect(moonbaseAlphaTestnet.primaryExplorerApiIdentifier).toBeUndefined();
+      expect(moonbaseAlphaTestnet.explorerUrl).toBeUndefined();
     });
 
     it('should include viem chain definition from viem/chains', () => {
@@ -185,6 +204,14 @@ describe('Viem Chain Definitions', () => {
 
     it('should have correct native currency', () => {
       expect(polkadotHub.nativeCurrency.symbol).toBe('DOT');
+    });
+
+    it('should use the official RPC and Blockscout explorer', () => {
+      expect(polkadotHub.rpcUrls.default.http).toEqual(['https://eth-rpc.polkadot.io/']);
+      expect(polkadotHub.blockExplorers?.default).toEqual({
+        name: 'Blockscout',
+        url: 'https://blockscout.polkadot.io',
+      });
     });
   });
 
@@ -208,22 +235,27 @@ describe('Viem Chain Definitions', () => {
     it('should be marked as testnet', () => {
       expect(polkadotHubTestNet.testnet).toBe(true);
     });
+
+    it('should use the official RPC and Blockscout explorer', () => {
+      expect(polkadotHubTestNet.rpcUrls.default.http).toEqual([
+        'https://eth-rpc-testnet.polkadot.io/',
+      ]);
+      expect(polkadotHubTestNet.blockExplorers?.default).toEqual({
+        name: 'Blockscout',
+        url: 'https://blockscout-testnet.polkadot.io',
+      });
+    });
   });
 });
 
 describe('Network Collections', () => {
   describe('polkadotMainnetNetworks', () => {
     // NOTE: kusamaHubMainnet temporarily excluded - RPC DNS not resolving
-    it('should contain Hub networks before parachains (priority order)', () => {
-      expect(polkadotMainnetNetworks).toHaveLength(3); // Was 4, now 3 without Kusama Hub
-      // Hub networks first (P1)
+    // Moonbeam and Moonriver are no longer offered (see moonbeam-removal.test.ts).
+    it('should contain only Polkadot Hub', () => {
+      expect(polkadotMainnetNetworks).toHaveLength(1);
       expect(polkadotMainnetNetworks[0].id).toBe('polkadot-hub');
       expect(polkadotMainnetNetworks[0].networkCategory).toBe('hub');
-      // Parachains after (P2) - now at index 1 and 2
-      expect(polkadotMainnetNetworks[1].id).toBe('polkadot-moonbeam-mainnet');
-      expect(polkadotMainnetNetworks[1].networkCategory).toBe('parachain');
-      expect(polkadotMainnetNetworks[2].id).toBe('polkadot-moonriver-mainnet');
-      expect(polkadotMainnetNetworks[2].networkCategory).toBe('parachain');
     });
 
     it('should only contain mainnet networks', () => {
@@ -235,14 +267,11 @@ describe('Network Collections', () => {
   });
 
   describe('polkadotTestnetNetworks', () => {
-    it('should contain Hub testnet before parachain testnets (priority order)', () => {
-      expect(polkadotTestnetNetworks).toHaveLength(2);
-      // Hub testnets first (P1)
+    // Moonbase Alpha is no longer offered (see moonbeam-removal.test.ts).
+    it('should contain only Polkadot Hub TestNet', () => {
+      expect(polkadotTestnetNetworks).toHaveLength(1);
       expect(polkadotTestnetNetworks[0].id).toBe('polkadot-hub-testnet');
       expect(polkadotTestnetNetworks[0].networkCategory).toBe('hub');
-      // Parachain testnets after (P2)
-      expect(polkadotTestnetNetworks[1].id).toBe('polkadot-moonbase-alpha-testnet');
-      expect(polkadotTestnetNetworks[1].networkCategory).toBe('parachain');
     });
 
     it('should only contain testnet networks', () => {
@@ -255,18 +284,8 @@ describe('Network Collections', () => {
 
   describe('polkadotNetworks', () => {
     // NOTE: kusamaHubMainnet temporarily excluded - RPC DNS not resolving
-    it('should contain all networks', () => {
-      expect(polkadotNetworks).toHaveLength(5); // Was 6, now 5 without Kusama Hub
-    });
-
-    it('should contain all mainnet and testnet networks', () => {
-      const ids = polkadotNetworks.map((n) => n.id);
-      expect(ids).toContain('polkadot-hub');
-      // expect(ids).toContain('kusama-hub'); // Temporarily disabled
-      expect(ids).toContain('polkadot-hub-testnet');
-      expect(ids).toContain('polkadot-moonbeam-mainnet');
-      expect(ids).toContain('polkadot-moonriver-mainnet');
-      expect(ids).toContain('polkadot-moonbase-alpha-testnet');
+    it('should contain the mainnet and testnet networks', () => {
+      expect(polkadotNetworks.map((n) => n.id)).toEqual(['polkadot-hub', 'polkadot-hub-testnet']);
     });
   });
 });
@@ -297,11 +316,29 @@ describe('Network Validation', () => {
     });
   });
 
-  it('Moonbeam parachain networks should use Moonscan (V2 API)', () => {
-    const parachainNetworks = polkadotNetworks.filter((n) => n.networkCategory === 'parachain');
-    parachainNetworks.forEach((network) => {
-      expect(network.supportsEtherscanV2).toBe(true);
-      expect(network.apiUrl).toContain('moonscan.io');
+  it('Moonbeam parachain networks should have no block explorer API', () => {
+    [moonbeamMainnet, moonriverMainnet, moonbaseAlphaTestnet].forEach((network) => {
+      expect(network.supportsEtherscanV2).toBe(false);
+      expect(network.apiUrl).toBeUndefined();
     });
   });
+
+  // Hosts that are gone or no longer serve these chains (issue #121).
+  it.each(['polkadothub-rpc.com', 'routescan.io', 'moonscan.io'])(
+    'no network or viem chain points at the retired host %s',
+    (retiredHost) => {
+      // viem's own Moonbeam chain objects are out of our hands, so only our config is checked.
+      const allConfigs = [
+        ...polkadotNetworks,
+        moonbeamMainnet,
+        moonriverMainnet,
+        moonbaseAlphaTestnet,
+      ];
+      const configs = allConfigs.map(
+        ({ iconComponent: _icon, viemChain: _viemChain, ...rest }) => rest
+      );
+      const serialized = JSON.stringify([configs, polkadotHub, polkadotHubTestNet]);
+      expect(serialized).not.toContain(retiredHost);
+    }
+  );
 });

@@ -6,8 +6,8 @@ export const ecosystemMetadata: EcosystemMetadata = {
   id: 'polkadot',
   name: 'Polkadot',
   description:
-    'Polkadot is a heterogeneous multi-chain protocol enabling cross-chain communication and shared security. It supports EVM-compatible smart contracts through Hub networks and parachains like Moonbeam.',
-  explorerGuidance: 'Routescan or Moonscan verified contracts',
+    'Polkadot is a heterogeneous multi-chain protocol enabling cross-chain communication and shared security. It supports EVM-compatible smart contracts through Polkadot Hub.',
+  explorerGuidance: 'Blockscout or Sourcify verified contracts',
   addressExample: '0x...',
   iconComponent: NetworkPolkadot,
   bgColorClass: 'bg-pink-100',

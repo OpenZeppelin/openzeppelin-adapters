@@ -20,7 +20,7 @@
 // ============================================================================
 // ABI Module - Adapter-specific wrappers
 // ============================================================================
-export { loadContract, loadContractWithMetadata } from './abi';
+export { getAbiSources, loadContract, loadContractWithMetadata, type AbiSource } from './abi';
 
 // Core ABI functionality from core
 export {

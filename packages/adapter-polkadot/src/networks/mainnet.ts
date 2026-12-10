@@ -10,7 +10,10 @@ import { polkadotHub } from './chains';
 
 /**
  * Polkadot Hub mainnet configuration.
- * Chain ID: 420420419, Currency: DOT, Explorer: Routescan
+ * Chain ID: 420420419, Currency: DOT, Explorer: Blockscout
+ *
+ * ABIs come from Blockscout's Etherscan-compatible V1 API (not Etherscan V2).
+ * @see https://docs.polkadot.com/smart-contracts/connect/
  */
 export const polkadotHubMainnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-hub',
@@ -21,11 +24,11 @@ export const polkadotHubMainnet: TypedPolkadotNetworkConfig = {
   type: 'mainnet',
   isTestnet: false,
   chainId: 420420419,
-  rpcUrl: 'https://services.polkadothub-rpc.com/mainnet',
-  explorerUrl: 'https://polkadot.routescan.io',
-  apiUrl: 'https://api.routescan.io/v2/network/mainnet/evm/420420419/etherscan/api',
-  supportsEtherscanV2: false, // Uses Routescan API directly, not unified Etherscan V2
-  primaryExplorerApiIdentifier: 'routescan',
+  rpcUrl: 'https://eth-rpc.polkadot.io/',
+  explorerUrl: 'https://blockscout.polkadot.io',
+  apiUrl: 'https://blockscout.polkadot.io/api',
+  supportsEtherscanV2: false,
+  primaryExplorerApiIdentifier: 'blockscout',
   iconComponent: NetworkPolkadot,
   nativeCurrency: {
     name: 'Polkadot',
@@ -74,12 +77,21 @@ export const polkadotHubMainnet: TypedPolkadotNetworkConfig = {
 // };
 
 // ============================================================================
-// PARACHAIN NETWORKS (P2)
+// PARACHAIN NETWORKS (P2) - DEPRECATED
 // ============================================================================
+//
+// The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain now
+// answers from an unrelated pay-per-call gateway, so these networks are no longer
+// in the network lists. The exports stay, deprecated, until the next major.
+// No block explorer API serves them either (Etherscan V2 dropped 1284/1285/1287 and
+// the Moonscan hosts are gone), so their ABIs load from Sourcify.
 
 /**
  * Moonbeam mainnet configuration.
- * Chain ID: 1284, Currency: GLMR, Explorer: Moonscan
+ * Chain ID: 1284, Currency: GLMR, ABI source: Sourcify
+ *
+ * @deprecated The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain is no
+ * longer run by the Moonbeam team. No longer in the network lists; removed in the next major.
  */
 export const moonbeamMainnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonbeam-mainnet',
@@ -91,10 +103,7 @@ export const moonbeamMainnet: TypedPolkadotNetworkConfig = {
   isTestnet: false,
   chainId: 1284,
   rpcUrl: 'https://rpc.api.moonbeam.network',
-  explorerUrl: 'https://moonbeam.moonscan.io',
-  apiUrl: 'https://api-moonbeam.moonscan.io/api',
-  supportsEtherscanV2: true,
-  primaryExplorerApiIdentifier: 'etherscan-v2',
+  supportsEtherscanV2: false,
   iconComponent: NetworkMoonbeam,
   nativeCurrency: {
     name: 'Glimmer',
@@ -110,7 +119,10 @@ export const moonbeamMainnet: TypedPolkadotNetworkConfig = {
 
 /**
  * Moonriver mainnet configuration.
- * Chain ID: 1285, Currency: MOVR, Explorer: Moonscan
+ * Chain ID: 1285, Currency: MOVR, ABI source: Sourcify
+ *
+ * @deprecated The Moonbeam parachain shut down on 2026-07-31 and its default RPC domain is no
+ * longer run by the Moonbeam team. No longer in the network lists; removed in the next major.
  */
 export const moonriverMainnet: TypedPolkadotNetworkConfig = {
   id: 'polkadot-moonriver-mainnet',
@@ -122,10 +134,7 @@ export const moonriverMainnet: TypedPolkadotNetworkConfig = {
   isTestnet: false,
   chainId: 1285,
   rpcUrl: 'https://rpc.api.moonriver.moonbeam.network',
-  explorerUrl: 'https://moonriver.moonscan.io',
-  apiUrl: 'https://api-moonriver.moonscan.io/api',
-  supportsEtherscanV2: true,
-  primaryExplorerApiIdentifier: 'etherscan-v2',
+  supportsEtherscanV2: false,
   iconComponent: NetworkMoonbeam, // Moonriver uses Moonbeam icon (same ecosystem)
   nativeCurrency: {
     name: 'Moonriver',
@@ -140,14 +149,12 @@ export const moonriverMainnet: TypedPolkadotNetworkConfig = {
 };
 
 /**
- * All mainnet network configurations in priority order.
- * Hub networks first (P1), then parachains (P2).
+ * All mainnet network configurations offered to apps.
  *
  * NOTE: kusamaHubMainnet temporarily excluded - RPC not available yet.
+ * Moonbeam and Moonriver are no longer offered (deprecated, see above).
  */
 export const mainnetNetworks = [
   polkadotHubMainnet,
   // kusamaHubMainnet, // Temporarily disabled - RPC DNS not resolving
-  moonbeamMainnet,
-  moonriverMainnet,
 ] as const;
