@@ -79,6 +79,13 @@ overrides:
   'cross-spawn@>=7.0.0 <7.1.0': ^7.1.0
   'yaml@>=2.0.0 <2.8.3': ^2.8.3
   'terser@>=5.0.0 <5.51.3': ^5.51.3
+  # Crosses css-what two majors: the fixes for GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and
+  # GHSA-9j36-46c5-8qff exist only in 8.1.0 (ESM-only). Reached via @rainbow-me/rainbowkit ->
+  # @vanilla-extract/css 1.17.3 (declares ^6.1.0). Scoped to that parent so nothing else is
+  # pulled across the major. RainbowKit is a peer/dev dep, not bundled in any dist, so this
+  # only changes workspace dev/CI resolution. Remove once vanilla-extract ships css-what 8
+  # (https://github.com/vanilla-extract-css/vanilla-extract/pull/1833).
+  '@vanilla-extract/css>css-what': 8.1.0
 # pnpm 11+ — allow dependency install/build scripts (see ui-builder pnpm-workspace.yaml)
 allowBuilds:
   '@openzeppelin/adapter-stellar': true
