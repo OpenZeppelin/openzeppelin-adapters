@@ -161,3 +161,55 @@ describe('other services', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+// The API URL comparison must stay linear: a regex such as /\/+$/ backtracks
+// polynomially on a long run of '/' that is not at the end (CodeQL, PR #124).
+describe('explorer API URL matching', () => {
+  const FAST_ENOUGH_MS = 100;
+  const networkApiUrl = polkadotHubTestnet.apiUrl as string;
+
+  const timed = async <T>(run: () => Promise<T> | undefined) => {
+    const start = performance.now();
+    const result = await run();
+    return { result, elapsedMs: performance.now() - start };
+  };
+
+  it('treats the network API URL with a trailing slash as the network Blockscout', async () => {
+    fetchMock.mockResolvedValue(blockNumber());
+
+    const result = await createRelayer(polkadotHubTestnet).testNetworkServiceConnection?.(
+      'explorer',
+      { apiUrl: `${networkApiUrl}/` }
+    );
+
+    expect(result?.success).toBe(true);
+    expect(requestedUrls()[0].href).toBe(`${networkApiUrl}?module=block&action=eth_block_number`);
+  });
+
+  it('stays fast on a long run of trailing slashes and still matches', async () => {
+    fetchMock.mockResolvedValue(blockNumber());
+
+    const { result, elapsedMs } = await timed(() =>
+      createRelayer(polkadotHubTestnet).testNetworkServiceConnection?.('explorer', {
+        apiUrl: networkApiUrl + '/'.repeat(50_000),
+      })
+    );
+
+    expect(elapsedMs).toBeLessThan(FAST_ENOUGH_MS);
+    expect(result?.success).toBe(true);
+    expect(requestedUrls()[0].searchParams.get('module')).toBe('block');
+  });
+
+  it('stays fast on a long run of slashes that is not at the end', async () => {
+    const { result, elapsedMs } = await timed(() =>
+      createRelayer(polkadotHubTestnet).testNetworkServiceConnection?.('explorer', {
+        apiUrl: 'x' + '/'.repeat(50_000) + 'y',
+      })
+    );
+
+    expect(elapsedMs).toBeLessThan(FAST_ENOUGH_MS);
+    // Not the network's Blockscout, so the shared EVM test rejects the malformed URL.
+    expect(result?.success).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

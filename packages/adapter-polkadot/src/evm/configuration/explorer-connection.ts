@@ -25,7 +25,18 @@ export interface ConnectionTestResult {
 
 const BLOCKSCOUT_IDENTIFIER = 'blockscout';
 
-const withoutTrailingSlash = (url: string): string => url.trim().replace(/\/+$/, '');
+/**
+ * Trims whitespace and trailing slashes. A loop on purpose: a regex such as
+ * `/\/+$/` backtracks polynomially on a long run of '/' (CodeQL).
+ */
+function withoutTrailingSlash(url: string): string {
+  const trimmed = url.trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed[end - 1] === '/') {
+    end -= 1;
+  }
+  return trimmed.slice(0, end);
+}
 
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim().length > 0 ? value : undefined;
@@ -88,7 +99,7 @@ function testNetworkBlockscout(
   if (apiUrl && withoutTrailingSlash(apiUrl) !== withoutTrailingSlash(networkApiUrl)) {
     return null;
   }
-  return testBlockscoutConnection(apiUrl ?? networkApiUrl, optionalString(apiKeyValue));
+  return testBlockscoutConnection(networkApiUrl, optionalString(apiKeyValue));
 }
 
 /**
