@@ -1,5 +1,12 @@
 # @openzeppelin/adapters-vite
 
+## 17.0.0
+
+### Patch Changes
+
+- Updated dependencies [[`6296f5b`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/6296f5b215e6affd9df796b64705e6ddc448b100)]:
+  - @openzeppelin/adapter-stellar@7.1.0
+
 ## 16.0.0
 
 ### Major Changes
