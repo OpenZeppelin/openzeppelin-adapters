@@ -28,6 +28,7 @@ export const polkadotHubMainnet: TypedPolkadotNetworkConfig = {
   explorerUrl: 'https://blockscout.polkadot.io',
   apiUrl: 'https://blockscout.polkadot.io/api',
   supportsEtherscanV2: false,
+  requiresExplorerApiKey: false, // Blockscout serves ABIs without an API key
   primaryExplorerApiIdentifier: 'blockscout',
   iconComponent: NetworkPolkadot,
   nativeCurrency: {

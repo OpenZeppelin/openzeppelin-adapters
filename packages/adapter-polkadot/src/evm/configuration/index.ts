@@ -9,12 +9,13 @@
 // Polkadot-style aliases for core validation functions
 export {
   validateEvmNetworkServiceConfig as validateNetworkServiceConfig,
-  testEvmNetworkServiceConnection as testNetworkServiceConnection,
   validateEvmRpcEndpoint as validateRpcEndpoint,
   testEvmRpcConnection as testRpcConnection,
   validateEvmExplorerConfig as validateExplorerConfig,
-  testEvmExplorerConnection as testExplorerConnection,
 } from '@openzeppelin/adapter-evm-core';
+
+// Explorer connection tests that know Polkadot Hub's Blockscout
+export { testExplorerConnection, testNetworkServiceConnection } from './explorer-connection';
 
 // Adapter-specific exports
 export * from './execution';

@@ -1,5 +1,6 @@
 /**
- * Live check that each Polkadot network's RPC and primary ABI source still answer.
+ * Live check that each Polkadot network's RPC, primary ABI source and explorer
+ * connection test still answer.
  * Covers the networks offered in `polkadotNetworks`; the deprecated Moonbeam family is not probed.
  *
  * Hits public endpoints, so it is excluded from `pnpm test` and runs with
@@ -10,6 +11,10 @@ import { describe, expect, it } from 'vitest';
 import { EvmProviderKeys } from '@openzeppelin/adapter-evm-core';
 
 import { getAbiSources } from '../evm/abi/sources';
+import {
+  getPolkadotDefaultServiceConfig,
+  testNetworkServiceConnection,
+} from '../evm/configuration';
 import { polkadotNetworks } from '../networks';
 import type { TypedPolkadotNetworkConfig } from '../types';
 
@@ -77,6 +82,16 @@ describe.each(polkadotNetworks.map((network) => [network.name, network] as const
         } else {
           await expectExplorerApiAnswers(network);
         }
+      },
+      TEST_TIMEOUT_MS
+    );
+
+    it(
+      'explorer connection test passes with the default explorer settings',
+      async () => {
+        const defaults = getPolkadotDefaultServiceConfig(network, 'explorer') ?? {};
+        const result = await testNetworkServiceConnection('explorer', defaults, network);
+        expect(result).toEqual(expect.objectContaining({ success: true }));
       },
       TEST_TIMEOUT_MS
     );
