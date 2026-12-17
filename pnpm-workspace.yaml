@@ -89,7 +89,6 @@ overrides:
 # pnpm 11+ — allow dependency install/build scripts (see ui-builder pnpm-workspace.yaml)
 allowBuilds:
   '@openzeppelin/adapter-stellar': true
-  bigint-buffer: true
   blake-hash: true
   bufferutil: true
   classic-level: true
