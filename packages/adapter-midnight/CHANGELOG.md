@@ -1,5 +1,11 @@
 # Midnight Adapter Changelog
 
+## 6.0.2
+
+### Patch Changes
+
+- [#129](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/129) [`5a60d6a`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/5a60d6a4f292589373fa0f8af71f90be74c153e2) Thanks [@pasevin](https://github.com/pasevin)! - Exported apps now get `react` and `react-dom` `^19.3.1`, matching what `@openzeppelin/ui-renderer` 3.5.0 requires.
+
 ## 6.0.1
 
 ### Patch Changes

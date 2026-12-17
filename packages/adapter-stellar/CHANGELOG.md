@@ -1,5 +1,11 @@
 # @openzeppelin/transaction-form-adapter-stellar
 
+## 7.1.1
+
+### Patch Changes
+
+- [#129](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/129) [`5a60d6a`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/5a60d6a4f292589373fa0f8af71f90be74c153e2) Thanks [@pasevin](https://github.com/pasevin)! - Exported apps now get `react` and `react-dom` `^19.3.1`, matching what `@openzeppelin/ui-renderer` 3.5.0 requires.
+
 ## 7.1.0
 
 ### Minor Changes
