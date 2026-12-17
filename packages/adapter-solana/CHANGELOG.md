@@ -1,5 +1,11 @@
 # @openzeppelin/transaction-form-adapter-solana
 
+## 6.0.2
+
+### Patch Changes
+
+- [#131](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/131) [`d85432b`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/d85432b6de40b2ca9e93ebfcb495c565cfbbb1ff) Thanks [@pasevin](https://github.com/pasevin)! - Exported Solana apps no longer list `@solana/cli` as a dev dependency; it isn't an npm package, so installing the exported app failed.
+
 ## 6.0.1
 
 ### Patch Changes
