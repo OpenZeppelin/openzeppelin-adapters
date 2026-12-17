@@ -33,8 +33,8 @@ export const stellarAdapterConfig: AdapterConfig = {
       '@openzeppelin/relayer-sdk': '1.9.0',
 
       // React integration for wallet components
-      react: '^19.0.0',
-      'react-dom': '^19.0.0',
+      react: '^19.3.1',
+      'react-dom': '^19.3.1',
     },
 
     // Development dependencies

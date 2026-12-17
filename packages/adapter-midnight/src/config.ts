@@ -72,8 +72,8 @@ export const midnightAdapterConfig: AdapterConfig = {
       '@apollo/client': '^3.14.0',
 
       // UI framework
-      react: '^19.0.0',
-      'react-dom': '^19.0.0',
+      react: '^19.3.1',
+      'react-dom': '^19.3.1',
     },
 
     // Development dependencies
