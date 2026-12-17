@@ -1,5 +1,11 @@
 # @openzeppelin/transaction-form-adapter-solana
 
+## 6.0.1
+
+### Patch Changes
+
+- [#127](https://github.com/OpenZeppelin/openzeppelin-adapters/pull/127) [`0b8da8b`](https://github.com/OpenZeppelin/openzeppelin-adapters/commit/0b8da8ba63e27599be082e8d82f7e497d523d2ef) Thanks [@pasevin](https://github.com/pasevin)! - Remove the unused `@solana/spl-token` dependency, which pulled in `bigint-buffer` with an unfixed high-severity advisory (GHSA-3gc7-fjrx-p6mg), so exported Solana apps no longer list it.
+
 ## 6.0.0
 
 ### Major Changes
