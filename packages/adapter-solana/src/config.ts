@@ -33,9 +33,6 @@ export const solanaAdapterConfig = {
     dev: {
       // Testing utilities for Solana
       '@solana/spl-token-registry': '^0.2.4574',
-
-      // CLI tools for development
-      '@solana/cli': '^1.1.0',
     },
   },
 };
