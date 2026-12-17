@@ -19,7 +19,6 @@ export const solanaAdapterConfig = {
     runtime: {
       // Core Solana libraries
       '@solana/web3.js': '^1.78.5',
-      '@solana/spl-token': '^0.3.8',
 
       // Wallet adapters
       '@solana/wallet-adapter-react': '^0.15.35',
