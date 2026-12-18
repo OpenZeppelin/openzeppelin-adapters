@@ -4,6 +4,7 @@ import type { ContractSchema, FormFieldType } from '@openzeppelin/ui-types';
 import { logger } from '@openzeppelin/ui-utils';
 
 import { createAbiFunctionItem } from '../abi/transformer';
+import { parseAmount } from '../shared/amount';
 import { parseEvmInput } from '../transform/input-parser';
 import type { WriteContractParameters } from '../types/abi';
 
@@ -51,6 +52,9 @@ export function formatEvmTransactionData(
         throw new Error(`Missing submitted input for required field: ${fieldConfig.name}`);
       }
       value = submittedInputs[fieldConfig.name];
+    }
+    if (fieldConfig.type === 'amount' && typeof value === 'string') {
+      value = parseAmount(value, contractSchema.address, fieldConfig.name);
     }
     orderedRawValues.push(value);
   }

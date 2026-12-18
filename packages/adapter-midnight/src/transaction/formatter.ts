@@ -5,6 +5,7 @@ import { parseMidnightInput } from '../transform';
 import type { MidnightContractArtifacts, WriteContractParameters } from '../types';
 import { resolveSecretPropertyName } from '../utils/secret-property-helpers';
 import { isArrayType, isMaybeType, isVectorType } from '../utils/type-helpers';
+import { parseAmount } from './amount';
 
 /**
  * Extract identity secret key property name from runtime secret field metadata.
@@ -102,6 +103,14 @@ export function formatMidnightTransactionData(
         }
       } else {
         value = submittedInputs[fieldConfig.name];
+      }
+    }
+    if (fieldConfig.type === 'amount' && typeof value === 'string') {
+      const maybe = isMaybeType(expectedArg.type);
+      const baseType = (maybe.isMaybe && maybe.innerType) || expectedArg.type;
+      if (!(maybe.isMaybe && value === '')) {
+        const target = baseType.toLowerCase() === 'number' ? 'number' : 'bigint';
+        value = parseAmount(value, fieldConfig.name, target, contractSchema.address);
       }
     }
     orderedRawValues.push(value);

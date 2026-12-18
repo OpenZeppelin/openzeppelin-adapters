@@ -37,14 +37,16 @@ function classifyInvalidAmount(value: string): string {
  *
  * @param value - The base-unit amount string (non-negative integer, no decimal/sign/exponent).
  * @param contractAddress - Optional contract address for error context.
+ * @param fieldName - Optional form field name, named in the error message.
  * @returns The amount as a `bigint`.
  * @throws {InvalidAmount} When `value` is not a non-negative base-unit decimal string.
  */
-export function parseAmount(value: string, contractAddress?: string): bigint {
+export function parseAmount(value: string, contractAddress?: string, fieldName?: string): bigint {
   if (typeof value !== 'string' || !BASE_UNIT_PATTERN.test(value)) {
     const reason = classifyInvalidAmount(typeof value === 'string' ? value : String(value));
+    const forField = fieldName ? ` for field '${fieldName}'` : '';
     throw new InvalidAmount(
-      `Invalid base-unit amount "${value}" (${reason}); expected a non-negative integer string.`,
+      `Invalid base-unit amount "${value}"${forField} (${reason}); expected a non-negative integer string.`,
       String(value),
       reason,
       contractAddress

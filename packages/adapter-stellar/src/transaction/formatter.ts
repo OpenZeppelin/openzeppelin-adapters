@@ -13,6 +13,7 @@ import { extractEnumVariants, isEnumType } from '../mapping/enum-metadata';
 import { parseStellarInput } from '../transform';
 import { isPrimitiveParamType } from '../utils/stellar-types';
 import { isBytesNType, isLikelyEnumType } from '../utils/type-detection';
+import { checkAmount } from './amount';
 
 /**
  * Stellar transaction data structure that will be passed to signAndBroadcast
@@ -125,6 +126,10 @@ export function formatStellarTransactionData(
         throw new Error(`Missing submitted input for required field: ${fieldConfig.name}`);
       }
       value = submittedInputs[fieldConfig.name];
+    }
+    const isEmptyOption = value === '' && expectedArg.type.startsWith('Option<');
+    if (fieldConfig.type === 'amount' && typeof value === 'string' && !isEmptyOption) {
+      value = checkAmount(value, fieldConfig.name, contractSchema.address);
     }
     orderedRawValues.push(value);
   }
